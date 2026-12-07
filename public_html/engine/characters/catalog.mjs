@@ -365,5 +365,65 @@ export const CHARACTER_CATALOG = [
         "frame": "idle"
       }
     }
+  },
+  {
+    "id": "nova",
+    "name": "Nova",
+    "portrait": "gameplay/characters/nova/images/portrait.png",
+    "settings": {
+      "2d": {
+        "parachute": true,
+        "runAnimation": "frames",
+        "renderScale": 1.2,
+        "balance": {
+          "health": 6,
+          "power": 4
+        }
+      }
+    },
+    "views": {
+      "side": {
+        "poses": {
+          "idle": "gameplay/characters/nova/images/platform/idle.png",
+          "side": "gameplay/characters/nova/images/platform/side.png",
+          "run": "gameplay/characters/nova/images/platform/run.png",
+          "jump": "gameplay/characters/nova/images/platform/jump.png",
+          "victory": "gameplay/characters/nova/images/platform/victory.png",
+          "land": "gameplay/characters/nova/images/platform/land.png",
+          "ride": "gameplay/characters/nova/images/platform/ride.png",
+          "walk": "gameplay/characters/nova/images/platform/walk.png",
+          "walk-1": "gameplay/characters/nova/images/platform/walk-1.png",
+          "walk-2": "gameplay/characters/nova/images/platform/walk-2.png",
+          "walk-3": "gameplay/characters/nova/images/platform/walk-3.png",
+          "walk-4": "gameplay/characters/nova/images/platform/walk-4.png",
+          "run-1": "gameplay/characters/nova/images/platform/run-1.png",
+          "run-2": "gameplay/characters/nova/images/platform/run-2.png",
+          "run-3": "gameplay/characters/nova/images/platform/run-3.png",
+          "run-4": "gameplay/characters/nova/images/platform/run-4.png"
+        },
+        "frame": "side"
+      },
+      "front": {
+        "poses": {
+          "idle": "gameplay/characters/nova/images/platform/idle.png",
+          "side": "gameplay/characters/nova/images/platform/side.png",
+          "run": "gameplay/characters/nova/images/platform/run.png",
+          "jump": "gameplay/characters/nova/images/platform/jump.png",
+          "victory": "gameplay/characters/nova/images/platform/victory.png",
+          "land": "gameplay/characters/nova/images/platform/land.png",
+          "ride": "gameplay/characters/nova/images/platform/ride.png",
+          "walk": "gameplay/characters/nova/images/platform/walk.png",
+          "walk-1": "gameplay/characters/nova/images/platform/walk-1.png",
+          "walk-2": "gameplay/characters/nova/images/platform/walk-2.png",
+          "walk-3": "gameplay/characters/nova/images/platform/walk-3.png",
+          "walk-4": "gameplay/characters/nova/images/platform/walk-4.png",
+          "run-1": "gameplay/characters/nova/images/platform/run-1.png",
+          "run-2": "gameplay/characters/nova/images/platform/run-2.png",
+          "run-3": "gameplay/characters/nova/images/platform/run-3.png",
+          "run-4": "gameplay/characters/nova/images/platform/run-4.png"
+        },
+        "frame": "idle"
+      }
+    }
   }
 ];
