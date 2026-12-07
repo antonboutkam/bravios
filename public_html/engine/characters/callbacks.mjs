@@ -1,3 +1,4 @@
+import { prepareSuperpower } from './superpowers.mjs';
 import { CHARACTER_CATALOG } from './catalog.mjs';
 import { CHARACTER_CALLBACK_IMPORTS } from './callback-imports.mjs';
 import { validateCallbackModule } from './callback-schema.mjs';
@@ -51,16 +52,26 @@ export function runCharacterCallback(game, player, event, details = {}) {
   const commands = [], data = { ...state.data };
   let active = true;
   const queue = command => { if (active) commands.push(command); };
+  const race = game.challenge?.kind === 'coin-race' || !!game.getHim;
+  let powerUsed = false;
+  function acceptPower(command) {
+    if (!active || !command || event !== 'onSpecial' || powerUsed) return false;
+    powerUsed = true;
+    queue(command);
+    return true;
+  }
+  const reward = command => race ? acceptPower(command) : queue(command);
   const context = Object.freeze({
     event: Object.freeze({ ...details, type: event }), data,
-    player: Object.freeze({ character: profile.id, health: player.health, maxHealth: player.maxHealth, power: player.power, maxPower: player.maxPower, coins: player.coins || 0, bonusPoints: state.bonusPoints }),
+    player: Object.freeze({ character: profile.id, grounded: !!player.grounded, falling: !player.grounded && player.vy > 0, health: player.health, maxHealth: player.maxHealth, power: player.power, maxPower: player.maxPower, coins: player.coins || 0, bonusPoints: state.bonusPoints }),
+    usePower: kind => acceptPower(prepareSuperpower(game, player, kind)),
     showMessage: (text, seconds = 2) => {
       const message = shortText(text, 100), duration = number(seconds, 5);
       queue(() => { state.message = message; state.messageTime = duration; });
     },
     addBonusPoints: amount => queue(() => { state.bonusPoints = Math.min(1000000, state.bonusPoints + Math.floor(number(amount, 10))); }),
-    heal: (amount = 1) => queue(() => { if (player.health > 0 && !(player.respawn > 0)) player.health = Math.min(player.maxHealth, player.health + Math.floor(number(amount, 1))); }),
-    giveShield: (seconds = CALLBACK_SHIELD_SECONDS) => queue(() => { if (player.health > 0) state.shieldTime = Math.max(state.shieldTime, number(seconds, CALLBACK_SHIELD_SECONDS)); })
+    heal: (amount = 1) => reward(() => { if (player.health > 0 && !(player.respawn > 0)) player.health = Math.min(player.maxHealth, player.health + Math.floor(number(amount, 1))); }),
+    giveShield: (seconds = CALLBACK_SHIELD_SECONDS) => reward(() => { if (player.health > 0) state.shieldTime = Math.max(state.shieldTime, number(seconds, CALLBACK_SHIELD_SECONDS)); })
   });
   try {
     const result = module[name](context);
@@ -95,14 +106,15 @@ export function stepCharacterCallbacks(game, player, input, dt) {
   }
 }
 
-export function respawnCharacterCallbacks(player) {
+export function respawnCharacterCallbacks(player, keepCooldown = false) {
+  delete player.motionPower;
   if (!player.callbackState) return;
-  Object.assign(player.callbackState, { spawned: false, shieldTime: 0, specialCooldown: 0, lastSpecial: false, messageTime: 0 });
+  Object.assign(player.callbackState, { spawned: false, shieldTime: 0, specialCooldown: keepCooldown ? player.callbackState.specialCooldown : 0, lastSpecial: keepCooldown && player.callbackState.lastSpecial, messageTime: 0 });
 }
 
 export function finishCharacterCallbacks(game) {
   if (game.state !== 'won') return;
-  const players = game.players || [game.player];
+  const players = game.getHim ? [game.player] : game.players || [game.player];
   const best = Math.max(...players.map(player => player.coins || 0));
   for (const player of players) {
     if (!profileFor(player)?.callbacks || !modules.has(profileFor(player).id)) continue;

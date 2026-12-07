@@ -3206,6 +3206,177 @@ export const ENEMY_CATALOG = [
     "key": "game/spikedbeetle"
   },
   {
+    "id": "ghost",
+    "name": "Spookje",
+    "kind": "ghost",
+    "tileIds": [
+      104
+    ],
+    "variant": "normal",
+    "size": [
+      28,
+      27
+    ],
+    "movement": {
+      "type": "fly",
+      "speed": 128,
+      "turnAtEdges": false,
+      "amplitude": 0,
+      "frequency": 0
+    },
+    "combat": {
+      "health": 1,
+      "contactDamage": true,
+      "lethalContact": false,
+      "stompable": false,
+      "stompResponse": "hurt",
+      "fireResponse": "ignore",
+      "freezeable": true,
+      "bubbleable": true,
+      "hitCooldown": 0
+    },
+    "shooting": {
+      "enabled": false,
+      "projectile": "fire",
+      "interval": 2,
+      "speed": 0,
+      "verticalSpeed": 70,
+      "life": 6,
+      "aim": "down"
+    },
+    "settings": {
+      "triggerRange": 320
+    },
+    "animations": {
+      "idle": {
+        "image": "gameplay/enemies/game/ghost/images/idle.png",
+        "frameWidth": 64,
+        "frameHeight": 62,
+        "frames": 8,
+        "fps": 10,
+        "bodyWidth": 28,
+        "bodyHeight": 27,
+        "bounds": [
+          -2,
+          -2,
+          32,
+          31
+        ]
+      },
+      "watched": {
+        "image": "gameplay/enemies/game/ghost/images/watched.png",
+        "frameWidth": 64,
+        "frameHeight": 62,
+        "frames": 1,
+        "fps": 0,
+        "bodyWidth": 28,
+        "bodyHeight": 27,
+        "bounds": [
+          -2,
+          -2,
+          32,
+          31
+        ]
+      },
+      "chase": {
+        "image": "gameplay/enemies/game/ghost/images/chase.png",
+        "frameWidth": 64,
+        "frameHeight": 62,
+        "frames": 8,
+        "fps": 10,
+        "bodyWidth": 28,
+        "bodyHeight": 27,
+        "bounds": [
+          -2,
+          -2,
+          32,
+          31
+        ]
+      }
+    },
+    "description": "Vliegt door muren achter je aan als je wegkijkt. Draai je naar hem toe en hij houdt stil. Aanraken doet pijn.",
+    "group": "game",
+    "key": "game/ghost"
+  },
+  {
+    "id": "haunted-skeleton",
+    "name": "Skelet",
+    "kind": "haunted-skeleton",
+    "tileIds": [
+      105
+    ],
+    "variant": "normal",
+    "size": [
+      26,
+      30
+    ],
+    "movement": {
+      "type": "walk",
+      "speed": 168,
+      "turnAtEdges": true,
+      "amplitude": 0,
+      "frequency": 0
+    },
+    "combat": {
+      "health": 1,
+      "contactDamage": true,
+      "lethalContact": false,
+      "stompable": true,
+      "stompResponse": "damage",
+      "fireResponse": "damage",
+      "freezeable": true,
+      "bubbleable": true,
+      "hitCooldown": 0
+    },
+    "shooting": {
+      "enabled": false,
+      "projectile": "fire",
+      "interval": 2,
+      "speed": 0,
+      "verticalSpeed": 70,
+      "life": 6,
+      "aim": "down"
+    },
+    "settings": {
+      "triggerRange": 176
+    },
+    "animations": {
+      "idle": {
+        "image": "gameplay/enemies/game/haunted-skeleton/images/idle.png",
+        "frameWidth": 60,
+        "frameHeight": 68,
+        "frames": 1,
+        "fps": 0,
+        "bodyWidth": 26,
+        "bodyHeight": 30,
+        "bounds": [
+          -2,
+          -2,
+          30,
+          34
+        ]
+      },
+      "chase": {
+        "image": "gameplay/enemies/game/haunted-skeleton/images/chase.png",
+        "frameWidth": 60,
+        "frameHeight": 68,
+        "frames": 8,
+        "fps": 10,
+        "bodyWidth": 26,
+        "bodyHeight": 30,
+        "bounds": [
+          -2,
+          -2,
+          30,
+          34
+        ]
+      }
+    },
+    "description": "Staat stil tot je in de buurt komt en rent dan achter je aan. Spring op zijn schedel om hem te verslaan.",
+    "group": "game",
+    "key": "game/haunted-skeleton"
+  },
+  {
     "id": "blubberus",
     "name": "Blubberus the Slime King",
     "kind": "wonder",

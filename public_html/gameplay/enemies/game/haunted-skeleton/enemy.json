@@ -1,0 +1,76 @@
+{
+  "id": "haunted-skeleton",
+  "name": "Skelet",
+  "kind": "haunted-skeleton",
+  "tileIds": [
+    105
+  ],
+  "variant": "normal",
+  "size": [
+    26,
+    30
+  ],
+  "movement": {
+    "type": "walk",
+    "speed": 168,
+    "turnAtEdges": true,
+    "amplitude": 0,
+    "frequency": 0
+  },
+  "combat": {
+    "health": 1,
+    "contactDamage": true,
+    "lethalContact": false,
+    "stompable": true,
+    "stompResponse": "damage",
+    "fireResponse": "damage",
+    "freezeable": true,
+    "bubbleable": true,
+    "hitCooldown": 0
+  },
+  "shooting": {
+    "enabled": false,
+    "projectile": "fire",
+    "interval": 2,
+    "speed": 0,
+    "verticalSpeed": 70,
+    "life": 6,
+    "aim": "down"
+  },
+  "settings": {
+    "triggerRange": 176
+  },
+  "animations": {
+    "idle": {
+      "image": "images/idle.png",
+      "frameWidth": 60,
+      "frameHeight": 68,
+      "frames": 1,
+      "fps": 0,
+      "bodyWidth": 26,
+      "bodyHeight": 30,
+      "bounds": [
+        -2,
+        -2,
+        30,
+        34
+      ]
+    },
+    "chase": {
+      "image": "images/chase.png",
+      "frameWidth": 60,
+      "frameHeight": 68,
+      "frames": 8,
+      "fps": 10,
+      "bodyWidth": 26,
+      "bodyHeight": 30,
+      "bounds": [
+        -2,
+        -2,
+        30,
+        34
+      ]
+    }
+  },
+  "description": "Staat stil tot je in de buurt komt en rent dan achter je aan. Spring op zijn schedel om hem te verslaan."
+}

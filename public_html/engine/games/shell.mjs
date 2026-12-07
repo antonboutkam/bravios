@@ -2,7 +2,7 @@ import { SMALL_GAME_TYPES, loadGamePack } from './catalog.mjs';
 import { GameSessionHost } from '../runtime/game-session.mjs';
 import { participantRoster } from '../characters/roster.mjs';
 import { characters3D } from './platformer3d/access.mjs';
-export function setupSmallGames({services={},participants=count=>participantRoster(count),load=loadGamePack}={}) {
+export function setupSmallGames({services={},participants=count=>participantRoster(count),load=loadGamePack,onlineGame}={}) {
   const dialog=document.querySelector('#small-games-dialog'),menu=dialog.querySelector('[data-small-menu]'),play=dialog.querySelector('[data-small-play]'),baseCanvas=dialog.querySelector('canvas'),ctx=baseCanvas.getContext('2d'),hud=dialog.querySelector('[data-small-status]'),hint=dialog.querySelector('[data-small-hint]'),result=dialog.querySelector('[data-small-result]');
   let canvas=baseCanvas,current=null,frame,last=0,held={},padHeld={},secondPadHeld={},menuIndex=0,dragging=false,choosingModels=false,generation=0;
   const host=new GameSessionHost(load);
@@ -92,6 +92,14 @@ export function setupSmallGames({services={},participants=count=>participantRost
   function renderMenu(){
     menu.replaceChildren();
     for(const type of SMALL_GAME_TYPES){const b=document.createElement('button');b.className='small-choice';b.dataset.smallKind=type.id;b.innerHTML=`<span>${type.icon}</span><strong>${type.name}</strong><small>${type.hint}</small>`;b.addEventListener('focus',()=>{menuIndex=[...menu.querySelectorAll('button')].indexOf(b);});b.onclick=()=>chooseGame(type.id);menu.append(b);if(type.players.includes(2)){const two=b.cloneNode(true);two.dataset.smallKind=`${type.id}-two`;two.querySelector('strong').textContent=`${type.name} · samen`;two.querySelector('small').textContent=type.twoPlayerHint||'Twee spelers op één scherm. Spatie en ↑, A en Y, of twee controllers.';two.addEventListener('focus',()=>{menuIndex=[...menu.querySelectorAll('button')].indexOf(two);});two.onclick=()=>chooseGame(type.id,2);menu.append(two);}}
+    if(onlineGame){
+      const button=document.createElement('button');
+      button.className='small-choice';button.dataset.smallKind='get-him';
+      button.innerHTML='<span aria-hidden="true">🏁</span><strong>Get Him</strong><small>Race online naar de vlag. Spring op de maker of een uitdager om die naar de start te sturen.</small>';
+      button.addEventListener('focus',()=>{menuIndex=[...menu.querySelectorAll('button')].indexOf(button);});
+      button.onclick=()=>{dialog.close();onlineGame();};
+      menu.append(button);
+    }
   }
   function chooseGame(kind,players=1){
     if(SMALL_GAME_TYPES.find(type=>type.id===kind)?.renderer!=='webgl')return begin(kind,players);

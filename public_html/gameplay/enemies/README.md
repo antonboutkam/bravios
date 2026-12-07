@@ -1,6 +1,6 @@
 # Vijanden en bazen
 
-Alle 48 bestaande vijandprofielen staan naast `characters` onder `public_html/gameplay/enemies`: 38 gewone vijanden en varianten in `game/`, en 10 bazen in `bosses/`. Onderwaterwezens, kettinghoofden en rode mieren zijn inbegrepen. Rijdieren en vriendelijke helpers blijven aparte spelobjecten.
+De vijandprofielen staan naast `characters` onder `public_html/gameplay/enemies`. Gewone vijanden en varianten staan in `game/`. Bazen staan in `bosses/`. Rijdieren en vriendelijke helpers blijven aparte spelobjecten.
 
 ```text
 enemies/
@@ -57,6 +57,8 @@ Voor een vliegende, schietende wandelaar verander je `movement.type` naar `fly`,
 De `stompResponse` moet bij het gewenste gedrag passen: een schildpad gebruikt `shell`, een skeletschildpad `collapse`, een helmtor `fold` en de duizendpoot `ride`. Voor `ride` blijft `stompable` op `false`: de rug is een platform, geen aanval. Bevroren vijanden blijven veilig om op te stuiteren. Een geplaatst vijandontwerp uit de editor kan nog steeds vleugels en vlucht toevoegen; die bestaande vlucht gebruikt 60 pixels per seconde.
 
 `kind` kiest de controller; JSON is geen uitvoerbare code. Nieuwe mogelijkheden of baas-puzzels vragen een nieuwe of aangepaste controller. De speciale botsingsvormen van onderwaterwezens en kettingvallen blijven bij hun controller horen. Kettinghoofden en mieren zijn gevaren: hun contactschade, beweging en timing zijn instelbaar, maar ze krijgen daarmee geen ijs-, bel- of levenspuntmechanisme. `wonder`-projectielen en `boss`-fasetijden horen alleen bij Wonderland. Een nieuw gewoon profiel met een vrij nummer in `tileIds` verschijnt automatisch in het vijandenpalet. Gebruik uitsluitend een nog vrij nummer (1–255); bestaande bouwblokken en beloningen mogen niet worden overschreven. Een profiel met een lege `tileIds`-lijst krijgt geen paletknop.
+
+De profielen [Spookje](game/ghost/enemy.json) en [Skelet](game/haunted-skeleton/enemy.json) staan onder **Spookhuis** in het bouwpalet. Met `settings.triggerRange` stel je hun bereik in spelpixels in. De PNG voor `chase` toont de achtervolging. Het spookje gebruikt `watched` zodra een speler binnen bereik zijn kant op kijkt.
 
 ## PNG's en animaties
 

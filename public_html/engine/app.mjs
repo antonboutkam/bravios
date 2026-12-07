@@ -1,3 +1,6 @@
+import { RAVI_FIELDS, raviScoreUnit } from './games/ravis-world/fields.mjs';
+import { createRaviGame, stepRaviGame } from './games/ravis-world/game.mjs';
+import { setupRaviMap } from './games/ravis-world/map.mjs';
 import { updateVitalsHUD, updateHUDCounters, setHUDText, setHUDHidden, setHUDAttribute } from './vitals-hud.mjs?v=docked-hud-1';
 import { setupImageErrors } from './image-errors.mjs';
 import { loadCharacterCallbacks } from './characters/callbacks.mjs';
@@ -6,41 +9,51 @@ import { wonderEncounterHint } from './wonder-foes.mjs?v=1';
 import { WONDERLAND_FIELDS, wonderlandState, wonderlandUnlocked, completeWonderland, wonderlandLevel, prepareWonderlandGame } from './wonderland.mjs?v=3';
 import { setupWonderlandMap } from './wonderland-map.mjs?v=2';
 import { wonderlandStatus } from './wonder-magic.mjs?v=14';
-import { setupSmallGames } from './games/shell.mjs?v=cake-3d-1';
+import { setupSmallGames } from './games/shell.mjs?v=get-him-1';
+import { racePlayerName, setupGetHimLobby } from './games/get-him/lobby.mjs';
 import { drawMiniPreview } from './games/preview.mjs';
 import { createPlatformEncounters } from './games/platformer/encounters.mjs';
 import { participantRoster, CHARACTER_PROFILES, DEFAULT_CHARACTER, nextCharacter } from './characters/roster.mjs';
-import { normalizeWorlds, saveWorldNodeLevel, getOrCreateExampleWorld3D } from './worlds.mjs?v=collections-1';
+import { normalizeWorlds, saveWorldNodeLevel, getOrCreateExampleWorld3D } from './worlds.mjs?v=haunted-1';
 import { requires3D, canEnter3D, assert3DCharacter } from './games/platformer3d/access.mjs';
-import { setupWorldEditor } from './world-editor.mjs?v=collections-1';
+import { setupWorldEditor } from './world-editor.mjs?v=haunted-1';
 import { ADVENTURE_FIELDS, adventureState, adventureUnlocked, completeAdventure, adventureLevel, prepareAdventureGame } from './adventurers.mjs?v=5';
 import { setupAdventureMap } from './adventure-map.mjs?v=4';
 import { isWaterTheme } from './sea-life.mjs?v=4';
 import { canEditDesign, saveEnemyDesign, pruneEnemyDesigns } from './enemy-design.mjs?v=5';
-import { setupEnemyEditor } from './enemy-editor.mjs?v=7';
+import { setupEnemyEditor } from './enemy-editor.mjs?v=haunted-1';
 import { normalizeAppearance, normalizeCharacters, setupCharacterMaker, characterPortrait, loadCharacterArt, releaseCharacterComposites } from './character-maker.mjs?v=3';
 import { beltNearCell, validateBelts } from './mechanisms.mjs?v=2';
-import { TILE, ROWS, ITEMS, PIPE_TYPES, THEMES, PALETTE_GROUPS, rocketCountdown, nearbyShell, pipeUnderPlayer, challengeResult, clone, randomLevel, blankLevel, exampleLevel, validateLevel, positions, resizeLevel, resizeUnderground, createGame, stepGame, seedTerrainLevel } from './engine.mjs?v=46';
+import { TILE, ROWS, ITEMS, PIPE_TYPES, THEMES, PALETTE_GROUPS, rocketCountdown, nearbyShell, pipeUnderPlayer, challengeResult, clone, randomLevel, blankLevel, exampleLevel, validateLevel, positions, resizeLevel, resizeUnderground, createGame, stepGame, seedTerrainLevel } from './engine.mjs?v=ravis-world-1';
 import { CAMPAIGN_FIELDS, CRAZY_FIELDS, TOGETHER_FIELDS, campaignLevel, crazyLevel, togetherLevel } from './levels.mjs?v=15';
-import { drawTile, drawWorld, preview, CHARACTER_NAMES, assetURL, loadCrazyBackgrounds, hero, releasePlatformSprites } from './art.mjs?v=64';
+import { drawTile, drawWorld, preview, CHARACTER_NAMES, assetURL, loadCrazyBackgrounds, hero, releasePlatformSprites } from './art.mjs?v=ravis-world-1';
 import { loadLook } from './look.mjs?v=9';
-import { normalizeLibrary, savedLevelDetail } from './storage.mjs?v=20';
-import { CollectionSync, mergeCollections } from './collection-client.mjs';
+import { normalizeLibrary, savedLevelDetail } from './storage.mjs?v=haunted-1';
+import { CollectionSync, mergeCollections } from './collection-client.mjs?v=haunted-1';
 import { publicURL } from './paths.mjs';
-import { createCoopGame, stepCoopGame, packCoopGame, unpackCoopGame, remoteControls } from './coop.mjs?v=health-power-1';
+import { createCoopGame, createGetHimGame, stepCoopGame, packCoopGame, unpackCoopGame, remoteControls } from './coop.mjs?v=soundpack-1';
 import { roomRequest, RoomConnection } from './network.mjs';
 import { RenderQuality, FrameRateMeter, SceneEffects, followCamera, keyCameraFrame, viewportRenderSize, viewportWorldPoint, regularGameZoom } from './presentation.mjs?v=13';
 import { GamepadInput, emptyGamepadControls } from './gamepad.mjs?v=5';
 import { BackgroundRaster, DepthPanelCache } from './depth-backgrounds.mjs?v=9';
+import { START_PORTRAITS } from './start-art.mjs';
+import { GameAudio, worldMusic } from './audio.mjs';
 
 setupImageErrors();
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const canvas = $('#world'), ctx = canvas.getContext('2d'), scroll = $('#world-scroll');
 const worldSpace = $('#world-space');
+const raviPage = /\/(ravis-world|rw)(?:\/(?:index\.php)?)?$/.test(location.pathname);
+document.body.classList.toggle('ravi-only', raviPage);
+if (raviPage) document.title = "Ravi's world · Bravios";
+const raviSecondView = $('#ravi-second-view');
+const raviSecondCanvas = raviSecondView.querySelector('canvas');
+const raviSecondContext = raviSecondCanvas.getContext('2d');
+let raviField = null, raviRoster = null, raviSecondChoice = null, raviSecondCamera = 0;
 let renderResolution = 1, screenDensity = 1, worldDisplayWidth = 1, worldDisplayHeight = 1;
 const STORAGE = 'super-bouwclub-v1';
-let level = seedTerrainLevel(exampleLevel()), library = [], selected = 1, tool = 'paint', category = 'all', grid = true, sound = false;
+let level = seedTerrainLevel(exampleLevel()), library = [], selected = 1, tool = 'paint', category = 'all', grid = true;
 let expandedGroup = null, beltStart = null;
 const groupSelections = Object.fromEntries(PALETTE_GROUPS.map(g => [g.id, g.items[0]]));
 let wonderland = wonderlandState(), wonderlandIndex = null;
@@ -52,12 +65,18 @@ let gameZoom = 110;
 const currentFields = () => campaignKind === 'crazy' ? CRAZY_FIELDS : CAMPAIGN_FIELDS;
 const currentCampaignLevel = index => campaignKind === 'crazy' ? crazyLevel(index) : campaignLevel(index);
 function activeLevel() { return game?.sceneLevel || networkLevel || playLevel || level; }
-let game = null, hover = null, stroke = null, paletteDrag = null, undoStack = [], redoStack = [], toastTimer, saveTimer, audioContext;
+let game = null, hover = null, stroke = null, paletteDrag = null, undoStack = [], redoStack = [], toastTimer, saveTimer;
+const audio = new GameAudio();
+let audioUnderwater = false, roomAudioSequence = 0, heardRoomAudio = 0;
+const roomAudioCues = [];
 let input = { left: false, right: false, jump: false, run: false, fire: false, mount: false, pipe: false, special: false }, keys = new Set(), touchKeys = new Map();
 const controller = new GamepadInput();
 const secondMiniController = new GamepadInput();
 let controllerInput = emptyGamepadControls();
+let raviSecondPad = emptyGamepadControls();
 const pendingActions = new Set();
+const raviSecondActions = new Set();
+const raviSecondKeys = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', KeyS: 'pipe', ShiftLeft: 'run', KeyQ: 'special' };
 const actionKeys = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyF: 'fire', KeyX: 'fire', KeyR: 'mount', ArrowDown: 'pipe', KeyS: 'pipe', KeyE: 'special' };
 let lastTime = 0, accumulator = 0, pendingConfirmation = null, lastHudTime = -1;
 const sceneEffects = new SceneEffects();
@@ -100,7 +119,7 @@ $('#toggle-probe-resolution').addEventListener('change', event => {
   renderQuality.reset(); frameRateMeter.reset(); resizeWorldRaster();
   frameRateOutput.textContent = 'FPS meten…'; canvas.focus({ preventScroll: true });
 });
-document.addEventListener('visibilitychange', () => { frameRateMeter.reset(); renderQuality.reset(); if (document.hidden) { gameDepthCache.dispose(); gameBackgroundRaster.dispose(); } });
+document.addEventListener('visibilitychange', () => { frameRateMeter.reset(); renderQuality.reset(); updateWorldAudio(); if (document.hidden) { gameDepthCache.dispose(); gameBackgroundRaster.dispose(); } });
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 let cameraPosition = 0, keyCameraOrigin = null, viewedRoom = null;
 let storageProblem = false;
@@ -251,7 +270,10 @@ function resizeWorldRaster() {
 }
 function updateUI() {
   document.body.classList.toggle('playing', !!game);
-  $('#back-to-world').hidden = !worldEditing && !worldPlaying;
+  document.body.classList.toggle('ravi-playing', !!game?.ravi);
+  document.body.classList.toggle('ravi-split', !!(game?.ravi && game.players));
+  raviSecondView.hidden = $('#ravi-second-touch').hidden = !(game?.ravi && game.players);
+  $('#back-to-world').hidden = !game?.ravi && !worldEditing && !worldPlaying;
   $('#world-menu-edit').disabled = !!room || roomBusy;
   $('#world-menu-play').disabled = !!room || roomBusy || !worlds.find(w => w.id === selectedWorldId)?.nodes.some(n => n.level);
   const displayLevel = activeLevel();
@@ -291,7 +313,8 @@ function updateUI() {
   $('#create-room').hidden = !!room; $('#join-room').hidden = !!room; $('#show-room').hidden = !room;
   $('#create-room').disabled = !!game || roomBusy;
   $('#join-room').disabled = !!game || roomBusy;
-  $('#pause-button').disabled = room?.role === 'guest'; $('#restart-button').disabled = room?.role === 'guest';
+  $('#pause-button').disabled = room?.role === 'guest' || room?.mode === 'get-him';
+  $('#restart-button').disabled = $('#pause-button').disabled;
   for (const button of $$('[data-character]')) {
     button.disabled = !!game; button.setAttribute('aria-pressed', button.dataset.character === character && !selectedCustomCharacter);
   }
@@ -335,12 +358,12 @@ function makePalette() {
     const heading = document.createElement('span'); heading.className = 'variants-label'; heading.textContent = group.name; variants.append(heading);
     group.items.forEach(id => { const button = paletteButton(ITEMS.find(i => i.id === id)); button.dataset.variant = group.id; variants.append(button); });
     const hint = document.createElement('p'); hint.className = 'variants-hint';
-    hint.textContent = { sea: 'Zeedieren, twee vriendelijke rijdieren en gevaren. R / ↓: opstappen. Op een rijdier: springen omhoog, S omlaag. Zeepaardje: F / X om te blazen.', caves: 'Loop een grot in voor een aparte donkere wereld. Een verborgen grot lijkt op een rotsblok. Sleutels en sloten met dezelfde G-code horen bij elkaar.', mechanisms: 'Liaan: plaats het anker hoog; ← → slingert, springen laat los. Donut: veert en valt 3 seconden na de eerste landing. Blokken bewegen per 3 seconden. Band: klik twee assen; Escape annuleert. Gummen op de band verwijdert de hele band.', terrain: 'Kies grond, baksteen, rotsen, instortende stenen (↓), glijhellingen (↙ / ↘), platforms of lava.', questions: 'Kies wat er in het vraagblok zit. Tik het van onderen aan voor één beloning.', pipes: 'Koppelcodes staan boven de buizen. Houd de opening vrij. Beweeg erin of gebruik S / de buisknop.', stars: 'Gewoon: 10 seconden. Rainbow: 2:00 bescherming en blijvende rainbow schoenen.', enemies: 'Kies een vijand en plaats of sleep hem in je veld.', rewards: 'Muntjes, bloemen, de bubblegun, Jetpack, Achterstevoren, Rainbowfart, het kattenbelletje en de dino voor jullie avontuur.' }[group.id];
+    hint.textContent = { sea: 'Zeedieren, twee vriendelijke rijdieren en gevaren. R / ↓: opstappen. Op een rijdier: springen omhoog, S omlaag. Zeepaardje: F / X om te blazen.', haunted: 'Draai je naar het spookje om het stil te houden. Een skelet rent op je af zodra je dichtbij komt. Spring op zijn schedel om het te verslaan.', caves: 'Loop een grot in voor een aparte donkere wereld. Een verborgen grot lijkt op een rotsblok. Sleutels en sloten met dezelfde G-code horen bij elkaar.', mechanisms: 'Liaan: plaats het anker hoog; ← → slingert, springen laat los. Donut: veert en valt 3 seconden na de eerste landing. Blokken bewegen per 3 seconden. Band: klik twee assen; Escape annuleert. Gummen op de band verwijdert de hele band.', terrain: 'Kies grond, baksteen, rotsen, instortende stenen (↓), glijhellingen (↙ / ↘), platforms of lava.', questions: 'Kies wat er in het vraagblok zit. Tik het van onderen aan voor één beloning.', pipes: 'Koppelcodes staan boven de buizen. Houd de opening vrij. Beweeg erin of gebruik S / de buisknop.', stars: 'Gewoon: 10 seconden. Rainbow: 2:00 bescherming en blijvende rainbow schoenen.', enemies: 'Kies een vijand en plaats of sleep hem in je veld.', rewards: 'Muntjes, bloemen, de bubblegun, Jetpack, Achterstevoren, Rainbowfart, het kattenbelletje en de dino voor jullie avontuur.' }[group.id];
     variants.append(hint);
   }
 }
 function itemDescription(item) {
-  const variations = item.id === 2 || item.id === 1 && level.theme === 'grass';
+  const variations = level.theme !== 'haunted' && (item.id === 2 || item.id === 1 && level.theme === 'grass');
   return item.description + (variations ? ' Het spel kiest willekeurig een variant met passende aansluitranden.' : '');
 }
 function updatePaletteButton(button, item) {
@@ -349,8 +372,8 @@ function updatePaletteButton(button, item) {
   const image = button.querySelector('canvas'); image.getContext('2d').clearRect(0, 0, 40, 40);
   drawTile(image.getContext('2d'), item.id, 3, 3, 34, level.theme, { icon: true, character });
   const group = PALETTE_GROUPS.find(g => g.id === button.dataset.groupMain);
-  button.querySelector('span').textContent = group && ['sea', 'terrain', 'questions', 'enemies', 'rewards', 'mechanisms', 'caves'].includes(group.id) ? group.name : item.name;
-  button.setAttribute('aria-label', group && ['sea', 'terrain', 'questions', 'enemies', 'rewards', 'mechanisms', 'caves'].includes(group.id) ? `${group.name}: ${item.name}` : item.name);
+  button.querySelector('span').textContent = group && ['sea', 'terrain', 'questions', 'enemies', 'rewards', 'mechanisms', 'caves', 'haunted'].includes(group.id) ? group.name : item.name;
+  button.setAttribute('aria-label', group && ['sea', 'terrain', 'questions', 'enemies', 'rewards', 'mechanisms', 'caves', 'haunted'].includes(group.id) ? `${group.name}: ${item.name}` : item.name);
 }
 function paletteButton(item) {
     const button = document.createElement('button'); button.className = `palette-item${selected === item.id ? ' active' : ''}`;
@@ -438,7 +461,7 @@ $('#character-maker-button').addEventListener('click', async () => {
 });
 
 let pendingCharacterLaunch = null;
-function chooseStartingCharacter(launch, {require3D=false}={}) {
+function chooseStartingCharacter(launch, { require3D = false, selectionId = selectedCustomCharacter || character, onSelect = null } = {}) {
   if (room || roomBusy) return;
   closeMenu();
   const list = $('#starting-character-list');
@@ -447,20 +470,29 @@ function chooseStartingCharacter(launch, {require3D=false}={}) {
     ...Object.entries(CHARACTER_NAMES).filter(([id])=>!require3D||canEnter3D({character:id})).map(([id, name]) => ({ id, name })),
     ...(require3D ? [] : customCharacters.map(entry => ({ id: entry.id, name: entry.appearance.name, appearance: entry.appearance })))
   ];
-  $('#starting-character-title').textContent=require3D?'Kies een personage met 3D-model':'Kies je karakter';
+  $('#starting-character-title').textContent = require3D ? 'Kies een personage met 3D-model' : onSelect ? 'Kies het karakter van speler 2' : 'Kies je karakter';
   if(!choices.length){toast('Er zijn nog geen personages met een 3D-model beschikbaar.');return;}
   for (const choice of choices) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'character-option';
-    const selected = choice.appearance ? selectedCustomCharacter === choice.id : !selectedCustomCharacter && character === choice.id;
+    const selected = selectionId === choice.id;
     button.setAttribute('aria-pressed', String(selected));
-    const image = document.createElement('img'); image.width = 56; image.height = 56; image.alt = '';
-    if(!choice.appearance)image.dataset.asset=CHARACTER_PROFILES[choice.id].portrait;
-    image.src = choice.appearance ? characterPortrait(choice.appearance) : characterPortraits[choice.id] || assetURL(CHARACTER_PROFILES[choice.id].portrait);
+    const image = document.createElement('img'); image.width = 104; image.height = 104; image.alt = '';
+    if (choice.appearance) {
+      image.src = characterPortrait(choice.appearance);
+    } else {
+      const portrait = CHARACTER_PROFILES[choice.id].portrait;
+      const fallback = characterPortraits[choice.id] || assetURL(portrait);
+      const illustration = START_PORTRAITS[choice.id];
+      image.dataset.asset = portrait;
+      if (illustration) image.addEventListener('error', () => { image.src = fallback; }, { once: true });
+      image.src = illustration ? assetURL(illustration) : fallback;
+    }
     const name = document.createElement('span'); name.textContent = choice.name;
     button.append(image, name);
     button.addEventListener('click', () => {
-      if (choice.appearance) { selectedCustomCharacter = choice.id; makePalette(); updateUI(); persist(); }
+      if (onSelect) onSelect(choice);
+      else if (choice.appearance) { selectedCustomCharacter = choice.id; makePalette(); updateUI(); persist(); }
       else selectCharacter(choice.id);
       const next = pendingCharacterLaunch; pendingCharacterLaunch = null;
       $('#starting-character-dialog').close(); next?.();
@@ -598,7 +630,12 @@ function undo(redo = false) {
 }
 $('#undo').addEventListener('click', () => undo()); $('#redo').addEventListener('click', () => undo(true));
 $('#grid-button').addEventListener('click', () => { grid = !grid; $('#grid-button').setAttribute('aria-pressed', grid); $('#grid-button').innerHTML = `<span aria-hidden="true">▦</span> Raster ${grid ? 'aan' : 'uit'}`; });
-$('#sound-button').addEventListener('click', () => { sound = !sound; $('#sound-button').setAttribute('aria-pressed', sound); $('#sound-button').innerHTML = `<span aria-hidden="true">♫</span> Geluid ${sound ? 'aan' : 'uit'}`; if (sound) { unlockAudio(); playSound('coin'); } });
+$('#sound-button').addEventListener('click', () => {
+  audio.setEnabled(!audio.enabled);
+  $('#sound-button').setAttribute('aria-pressed', audio.enabled);
+  $('#sound-button').innerHTML = `<span aria-hidden="true">♫</span> Geluid ${audio.enabled ? 'aan' : 'uit'}`;
+  audio.play('menu');
+});
 $('#fullscreen-button').addEventListener('click', async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
   catch { toast('Volledig scherm is niet beschikbaar in deze browser.'); }
@@ -782,21 +819,38 @@ $('#import-file').addEventListener('change', async event => {
   } catch (error) { toast(error instanceof SyntaxError ? 'Dit bestand bevat geen geldig level. Kies een .bravios.json-bestand.' : error.message); }
   event.target.value = '';
 });
-function unlockAudio() {
-  if (!sound) return;
-  try { audioContext ||= new (window.AudioContext || window.webkitAudioContext)(); audioContext.resume(); } catch { /* Sound is optional. */ }
+function playGameCues(events) {
+  for (const event of events) {
+    if (adventureIndex !== null && adventure.lives === 0 && ['dead', 'pinballdead'].includes(event)) continue;
+    audio.play(event);
+    if (room?.role === 'host') {
+      roomAudioCues.push({ at: performance.now(), entry: [++roomAudioSequence, event] });
+      if (roomAudioCues.length > 24) roomAudioCues.shift();
+    }
+  }
 }
-function playSound(event) {
-  if (!sound || !audioContext) return;
-  const melodies = { coin: [880, 1320], jump: [280, 440], spring: [320, 660, 880], parachute: [330, 550, 770], stomp: [160, 100], break: [120, 80], powerup: [440, 550, 660, 880], star: [660, 880, 1100, 1320], rainbow: [523, 659, 784, 1046, 1318, 1568], rainbowfart: [130, 165, 220, 330, 523, 784], bell: [1568, 2093, 1568], pipe: [440, 330, 220], catinstinct: [740, 988], catrescue: [440, 880], rainbowrescue: [659, 1046], bubbleshoot: [420, 650], rocketintro: [523, 659, 784, 1046], rockettick: [660], rocketlaunch: [110, 220, 440, 880], rocketdetach: [880, 660], reverse: [880, 740, 659, 440, 523, 784], bubblecatch: [550, 880, 1100], shoot: [240, 130], freeze: [1200, 900, 1500], hammer: [180, 260], explode: [90, 65, 45], respawn: [440, 660], cave: [440, 330, 220], key: [880, 1100, 1320], unlock: [330, 660, 990], rockland: [110, 75], helpergift: [523, 659, 784, 1046], helmet: [330, 440, 660], mount: [330, 490], dismount: [490, 330], robotjump: [100, 160], tongue: [220, 180], hurt: [190, 140], dead: [330, 280, 220, 140], win: [523, 659, 784, 1046] };
-  const notes = melodies[event] || [];
-  notes.forEach((hz, i) => {
-    const oscillator = audioContext.createOscillator(), gain = audioContext.createGain(), at = audioContext.currentTime + i * .09;
-    oscillator.type = 'triangle'; oscillator.frequency.setValueAtTime(hz, at); gain.gain.setValueAtTime(.0001, at); gain.gain.exponentialRampToValueAtTime(.09, at + .01); gain.gain.exponentialRampToValueAtTime(.0001, at + .13);
-    oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(at); oscillator.stop(at + .15);
-  });
+function playRoomCues(snapshot) {
+  if (!Array.isArray(snapshot.audioCues)) return;
+  for (const entry of snapshot.audioCues.slice(-24)) {
+    if (!Array.isArray(entry) || !Number.isSafeInteger(entry[0]) || entry[0] <= heardRoomAudio) continue;
+    heardRoomAudio = entry[0];
+    audio.play(entry[1]);
+  }
 }
-function resetInput() { controllerInput = emptyGamepadControls(); keys.clear(); touchKeys.clear(); pendingActions.clear(); input = { left: false, right: false, jump: false, run: false, fire: false, mount: false, pipe: false, special: false }; }
+function updateWorldAudio() {
+  const playing = game?.state === 'playing';
+  const keepTrack = playing || game?.state === 'paused';
+  audio.setMusic(keepTrack ? worldMusic(game) : null, playing && !document.hidden);
+  if (!playing || document.hidden || game.getHim?.countdown > 0) return;
+  const underwater = isWaterTheme(game.theme);
+  if (underwater && !audioUnderwater) audio.play('dive');
+  audioUnderwater = underwater;
+}
+function resetInput() {
+  controllerInput = raviSecondPad = emptyGamepadControls();
+  keys.clear(); touchKeys.clear(); pendingActions.clear(); raviSecondActions.clear();
+  input = emptyGamepadControls();
+}
 function queueAction(action) {
   if (action === 'left' || action === 'right') pendingActions.delete(action === 'left' ? 'right' : 'left');
   pendingActions.add(action);
@@ -804,9 +858,34 @@ function queueAction(action) {
 }
 function updateInput() {
   const touches = [...touchKeys.values()];
-  input = { left: keys.has('ArrowLeft') || keys.has('KeyA') || touches.includes('left'), right: keys.has('ArrowRight') || keys.has('KeyD') || touches.includes('right'), jump: keys.has('Space') || keys.has('ArrowUp') || keys.has('KeyW') || touches.includes('jump'), run: keys.has('ShiftLeft') || keys.has('ShiftRight') || touches.includes('run'), fire: keys.has('KeyF') || keys.has('KeyX') || touches.includes('fire'), mount: keys.has('KeyR') || keys.has('ArrowDown') || touches.includes('mount'), pipe: keys.has('ArrowDown') || keys.has('KeyS') || touches.includes('pipe') };
+  const split = game?.ravi && game.players;
+  const pressed = (arrow, letter) => keys.has(arrow) || !split && keys.has(letter);
+  input = {
+    left: pressed('ArrowLeft', 'KeyA') || touches.includes('left'),
+    right: pressed('ArrowRight', 'KeyD') || touches.includes('right'),
+    jump: pressed('ArrowUp', 'KeyW') || keys.has('Space') || touches.includes('jump'),
+    run: pressed('ShiftRight', 'ShiftLeft') || touches.includes('run'),
+    fire: keys.has('KeyF') || keys.has('KeyX') || touches.includes('fire'),
+    mount: keys.has('KeyR') || keys.has('ArrowDown') || touches.includes('mount'),
+    pipe: pressed('ArrowDown', 'KeyS') || touches.includes('pipe'),
+    crouch: touches.includes('crouch')
+  };
   for (const action of Object.keys(controllerInput)) input[action] ||= controllerInput[action];
   input.special ||= keys.has('KeyE') || touches.includes('special');
+}
+function takeRaviSecondInput() {
+  const controls = { ...raviSecondPad };
+  for (const [code, action] of Object.entries(raviSecondKeys)) if (keys.has(code)) controls[action] = true;
+  for (const key of touchKeys.values()) if (key.startsWith('p2-')) controls[key.slice(3)] = true;
+  for (const action of raviSecondActions) controls[action] = true;
+  raviSecondActions.clear();
+  return controls;
+}
+function raviScoreSummary() {
+  return (game.players || [game.player]).map(p => {
+    const status = p.raviStatus === 'out' ? ' · af' : p.raviStatus === 'finished' ? ' · klaar' : '';
+    return `${p.appearance?.name || CHARACTER_NAMES[p.character]}: ${p.raviPoints} ${raviScoreUnit(game.ravi.id)}${status}`;
+  }).join('   |   ');
 }
 function updatePowers() {
   const p = game?.player;
@@ -842,14 +921,19 @@ function updatePowers() {
   setHUDAttribute($('#touch-mount'), 'aria-label', shell ? 'Zet het schild op als helm' : 'Stap op of van de dino');
   const nearby = p && !p.respawn && !p.mounted && game.dinos.some(d => d.alive && !game.players?.some(other => other.mounted === d) && d.grounded && Math.abs(d.x - p.x) < 46 && Math.abs(d.y + d.h - p.y - p.h) < 38);
   const pipe = game && pipeUnderPlayer(game);
+  setHUDHidden($('#touch-duck'), !game?.rules?.crouch);
   setHUDHidden($('#touch-pipe'), !game?.tiles.some(row => row.some(id => ['in', 'both'].includes(PIPE_TYPES[id]?.mode))));
   const lockedCave = game && positions({ tiles: game.tiles }, 63).some(d => Math.abs(p.x + p.w / 2 - (d.x + .5) * TILE) < 40 && Math.abs(p.y + p.h - (d.y + 1) * TILE) < 40);
   setHUDHidden($('#context-hint'), !p?.vineId && !nearby && !pipe && !shell && !lockedCave);
   setHUDText($('#context-hint'), p?.vineId ? '← → · Slinger! Springen · Loslaten' : lockedCave ? 'Grot op slot · Zoek de sleutel' : pipe ? pipe.to ? `${{ up: '↓', down: '↑', left: '→', right: '←' }[PIPE_TYPES[pipe.from.id].opening]} / S · Ga de buis in` : 'Deze buis heeft nog geen uitgang' : shell ? 'R / ↓ · Zet het schild op als helm' : 'R / ↓ · Stap op de dino');
   setHUDHidden($('#network-status'), !room);
-  setHUDHidden($('#field-status'), wonderlandIndex === null && adventureIndex === null && campaignIndex === null && !game?.challenge && game?.caveState?.active == null);
-  setHUDText($('#field-status'), wonderlandIndex !== null ? `Wonderland · ${WONDERLAND_FIELDS[wonderlandIndex].name} · ${[wonderlandStatus(game),wonderEncounterHint(game)||WONDERLAND_FIELDS[wonderlandIndex].hint].filter(Boolean).join(' · ')}` : adventureIndex !== null ? `De avonturiers · ${adventureIndex + 1}. ${ADVENTURE_FIELDS[adventureIndex].name}${adventureLaunching ? ' · Raketlancering' : ''}` : game?.caveState?.active != null ? 'Grot · De uitgang is links' : campaignIndex !== null ? `${campaignKind === 'crazy' ? 'Gek veld' : 'Veld'} ${campaignIndex + 1} / 10 · ${currentFields()[campaignIndex].name}` : game?.challenge ? activeLevel().name : '');
-  if (room) setHUDText($('#network-status'), `${room.code} · Jij bent ${(p?.appearance?.name || CHARACTER_NAMES[p?.character || character])}${p?.respawn > 0 ? ' · Terug bij de start…' : ''}`);
+  setHUDHidden($('#field-status'), !game?.ravi && wonderlandIndex === null && adventureIndex === null && campaignIndex === null && !game?.challenge && game?.caveState?.active == null);
+  setHUDText($('#field-status'), game?.ravi ? activeLevel().name : wonderlandIndex !== null ? `Wonderland · ${WONDERLAND_FIELDS[wonderlandIndex].name} · ${[wonderlandStatus(game),wonderEncounterHint(game)||WONDERLAND_FIELDS[wonderlandIndex].hint].filter(Boolean).join(' · ')}` : adventureIndex !== null ? `De avonturiers · ${adventureIndex + 1}. ${ADVENTURE_FIELDS[adventureIndex].name}${adventureLaunching ? ' · Raketlancering' : ''}` : game?.caveState?.active != null ? 'Grot · De uitgang is links' : campaignIndex !== null ? `${campaignKind === 'crazy' ? 'Gek veld' : 'Veld'} ${campaignIndex + 1} / 10 · ${currentFields()[campaignIndex].name}` : game?.challenge ? activeLevel().name : '');
+  if (room?.mode === 'get-him') {
+    const countdown = Math.ceil(game.getHim?.countdown || 0);
+    setHUDText($('#network-status'), countdown > 0 ? `Get Him · Start over ${countdown}…`
+      : `Get Him · Jij bent ${racePlayerName(p, room.race.index)}${p.respawn > 0 ? ' · Terug naar je start…' : ''}`);
+  } else if (room) setHUDText($('#network-status'), `${room.code} · Jij bent ${(p?.appearance?.name || CHARACTER_NAMES[p?.character || character])}${p?.respawn > 0 ? ' · Terug bij de start…' : ''}`);
 }
 function updateGameHud() {
   if (!game) return;
@@ -857,14 +941,28 @@ function updateGameHud() {
   // without forcing those scans and DOM writes into every render frame.
   if (game.state === 'playing' && game.events.length === 0 && game.time >= lastHudTime && game.time - lastHudTime < 1 / 15) return;
   lastHudTime = game.time;
-  updateVitalsHUD($('#vitals-status'), game.players || [game.player], game.player);
+  updateVitalsHUD($('#vitals-status'), game.players?.filter(p => !p.departed) || [game.player], game.player);
   updateHUDCounters($('#game-hud'), game, adventureIndex !== null ? adventure : null);
+  setHUDHidden($('#ravi-scores'), !game.ravi);
+  if (game.ravi) {
+    setHUDText($('#ravi-scores'), raviScoreSummary());
+    if (game.ravi.seconds) {
+      const remaining = Math.max(0, Math.ceil(game.ravi.seconds - game.time - 1e-8));
+      setHUDText($('#game-time'), `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`);
+    }
+  }
   updatePowers();
 }
 function startGame() {
   endStroke(); endDrag(); beltStart = null;
   try {
-    if (room?.role === 'guest') return;
+    if (room?.role === 'guest' || room?.mode === 'get-him') return;
+    if (raviField !== null) {
+      game = createRaviGame(raviField, raviRoster);
+      raviSecondCamera = 0;
+      prepareGameUI();
+      return;
+    }
     if(worldPlaying&&requires3D(worlds.find(w=>w.id===worldPlaying.worldId)))assert3DCharacter({character,appearance:selectedAppearance()});
     game = room ? createCoopGame(networkLevel, character) : createGame(networkLevel || playLevel || level, { character });
     if (room) {
@@ -883,12 +981,18 @@ function startGame() {
 }
 function prepareGameUI() {
   viewedRoom = null; keyCameraOrigin = null; lastHudTime = -1;
-  resetInput(); accumulator = 0; hover = null; unlockAudio();
+  resetInput(); accumulator = 0; hover = null;
+  audio.clearEffects();
+  audio.setMusic(null, false);
+  audioUnderwater = false;
+  roomAudioCues.length = 0;
+  audio.unlock();
   sceneEffects.reset(game);
   $('#game-overlay').hidden = true; $('#game-hud').hidden = false; $('#mode-label').textContent = 'SPEELMODUS';
-  $('#play-button').innerHTML = room ? 'Kamer verlaten' : '<span aria-hidden="true">▦</span> Verder bouwen'; $('#restart-button').hidden = false;
-  $('#pause-button').hidden = false; $('#pause-button').disabled = false;
-  $('#canvas-hint').textContent = 'Spring op vijanden om ze te verslaan';
+  $('#play-button').innerHTML = room ? 'Kamer verlaten' : '<span aria-hidden="true">▦</span> Verder bouwen';
+  const isRace = room?.mode === 'get-him';
+  $('#restart-button').hidden = $('#pause-button').hidden = isRace;
+  $('#canvas-hint').textContent = isRace ? 'Spring op je tegenstander en race naar de vlag' : 'Spring op vijanden om ze te verslaan';
   $('#touch-controls').hidden = false; slider.disabled = true; scroll.style.overflowX = 'hidden'; scroll.style.overflowY = 'hidden';
   updateUI();
   scroll.scrollLeft = Math.max(0, (game.player.x / (activeLevel().width * TILE) * worldDisplayWidth) - scroll.clientWidth / 3);
@@ -898,9 +1002,13 @@ function prepareGameUI() {
 }
 function stopGame() {
   if (!game) return;
+  audio.clearEffects();
+  audio.setMusic(null, false);
   room?.close(); room = null; networkLevel = null; guestPresent = false; remotePacket = {}; remoteTaps = {};
   $('#room-dialog').close();
+  raceLobby.close();
   wonderlandIndex = null;
+  raviField = null; raviRoster = null;
   adventureIndex = null; adventureLaunching = false; adventureGameOver = false;
   worldPlaying = null;
   game = null; playLevel = null; campaignIndex = null; resetInput(); $('#game-overlay').hidden = true; $('#game-hud').hidden = true;
@@ -918,10 +1026,33 @@ function showResult() {
   $('#result-icon').textContent = state === 'won' ? '✦' : state === 'paused' ? 'Ⅱ' : '↻';
   $('#result-title').textContent = state === 'won' ? 'Hoera, de finish!' : state === 'paused' ? 'Even pauze' : 'Nog een sprong proberen?';
   $('#result-copy').textContent = state === 'won' ? `${room ? 'Jullie hebben' : 'Jij hebt'} ${game.coins} van de ${game.totalCoins} muntjes verzameld in ${Math.floor(game.time)} seconden.` : state === 'paused' ? (room?.role === 'guest' ? 'De andere speler heeft gepauzeerd. Jullie gaan samen verder.' : 'Je avontuur wacht op je. Ga verder wanneer je er klaar voor bent.') : 'Oefening baart helden. Probeer het opnieuw of maak je level iets makkelijker.';
+  $('#retry-button').hidden = !!game.getHim;
   $('#retry-button').disabled = room?.role === 'guest';
   $('#return-button').textContent = room ? 'Kamer verlaten' : 'Verder bouwen';
   $('#retry-button').textContent = state === 'paused' ? 'Verder spelen ▶' : 'Nog een keer';
   $('#next-level').hidden = state !== 'won' || campaignIndex === null || campaignIndex >= currentFields().length - 1;
+  if (game.ravi) {
+    $('#return-button').textContent = 'Terug naar de wereldkaart';
+    if (state !== 'paused') {
+      $('#result-title').textContent = state === 'won' ? `${activeLevel().name} gehaald!` : 'Nog een poging?';
+      $('#result-copy').textContent = raviScoreSummary();
+      $('#next-level').hidden = state !== 'won';
+      $('#next-level').textContent = 'Verder op de wereldkaart ▶';
+      if (!game.ravi.settled) {
+        raviMap.settle(game.ravi.id, state === 'won', Math.max(...(game.players || [game.player]).map(p => p.raviPoints)));
+        game.ravi.settled = true;
+      }
+      (state === 'won' ? $('#next-level') : $('#retry-button')).focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (game.getHim && state === 'won') {
+    const winner = game.getHim.winner;
+    $('#result-title').textContent = game.players[winner] === game.player ? 'Jij wint!' : `${racePlayerName(game.players[winner], winner)} wint!`;
+    $('#result-copy').textContent = `De finishvlag is bereikt in ${game.time.toFixed(1).replace('.', ',')} seconden.`;
+    $('#return-button').textContent = 'Terug naar kleine games';
+    $('#return-button').focus();
+  }
   if (state === 'won' && campaignIndex !== null) {
     if (campaignKind === 'crazy') {
       crazyProgress = Math.max(crazyProgress, Math.min(campaignIndex + 1, CRAZY_FIELDS.length - 1));
@@ -943,7 +1074,8 @@ function showResult() {
       completeAdventure(adventure, index, game.coins); game.adventureSettled = true; persist();
     } else if (!game.adventureSettled && state === 'dead') {
       game.adventureSettled = true;
-      if (adventure.lives > 0) adventure.lives--; else adventureGameOver = true;
+      if (adventure.lives > 0) adventure.lives--;
+      else { adventureGameOver = true; audio.play('gameover'); }
       persist();
     }
     if (state === 'won') {
@@ -1032,8 +1164,33 @@ function openWorldMap(mode = 'edit', nodeId = null, worldId = null) {
 }
 $('#world-menu-edit').addEventListener('click',() => openWorldMap('edit'));
 $('#world-menu-play').addEventListener('click',() => openWorldMap('play'));
-$('#back-to-world').addEventListener('click',() => openWorldMap(worldPlaying ? 'play' : 'edit'));
-const smallGames = setupSmallGames({services:{hero,drawTile},participants:count=>participantRoster(count,{character,appearance:selectedAppearance()})});
+$('#back-to-world').addEventListener('click', () => game?.ravi ? returnRaviMap() : openWorldMap(worldPlaying ? 'play' : 'edit'));
+const smallGames = setupSmallGames({
+  services: { hero, drawTile },
+  participants: count => participantRoster(count, { character, appearance: selectedAppearance() }),
+  onlineGame: () => raceLobby.openSetup()
+});
+const raceLobby = setupGetHimLobby({
+  fields: CAMPAIGN_FIELDS,
+  create: index => enterRoom('create', '', seedTerrainLevel(campaignLevel(index)), 'get-him'),
+  join: code => enterRoom('join', code, level, 'get-him'),
+  command: getHimCommand,
+  back() {
+    if (room?.race?.started) raceLobby.close();
+    else leaveGetHim();
+  },
+  leave: leaveGetHim
+});
+function leaveGetHim() {
+  stopGame();
+  raceLobby.close();
+  smallGames.open();
+}
+function getHimDisconnected(message) {
+  stopGame();
+  raceLobby.openSetup();
+  raceLobby.error(message);
+}
 const encounterFlow=createPlatformEncounters({
   getGame:()=>game,isOnline:()=>!!room||roomBusy,
   participants:()=>participantRoster(1,{character:game?.player.character||character,appearance:game?.player.appearance||selectedAppearance()}),
@@ -1056,7 +1213,11 @@ function openHome() {
   $('[data-home-progress="adventure"]').textContent = `${adventure.completed.length} / 12 velden gehaald`;
   $('[data-home-progress="regular"]').textContent = campaignCompleted ? 'Alle 10 gehaald · speel opnieuw' : `Verder bij veld ${campaignProgress + 1} van 10`;
   $('[data-home-progress="crazy"]').textContent = crazyCompleted ? 'Alle 10 gehaald · speel opnieuw' : `Verder bij veld ${crazyProgress + 1} van 10`;
-  $('#start-screen').showModal();homeButtons()[homeIndex].focus();
+  $('[data-home-progress="ravis-world"]').textContent = `${raviMap.completed()} / ${RAVI_FIELDS.length} velden gehaald`;
+  const startScreen = $('#start-screen');
+  startScreen.showModal();
+  homeButtons()[homeIndex].focus({ preventScroll: homeIndex === 0 });
+  if (homeIndex === 0) startScreen.scrollTop = 0;
 }
 function moveHome(direction) {
   const columns = getComputedStyle($('#start-screen .start-grid')).gridTemplateColumns.split(/\s+/).length;
@@ -1070,8 +1231,13 @@ for(const button of homeButtons())button.addEventListener('click',()=>{
   $('#start-screen').close();
   const kind=button.dataset.home;
   if(!['settings','builder'].includes(kind))stopGame();
+  audio.play('menu');
   const launch = () => {
-  if(kind==='wonderland')wonderlandMap.open();
+  if (kind === 'ravis-world') {
+    if (globalThis.braviosOffline) raviMap.open();
+    else location.assign(publicURL('ravis-world/'));
+  }
+  else if(kind==='wonderland')wonderlandMap.open();
   else if(kind==='adventure')adventureMap.open();
   else if(kind==='three'){
     try{
@@ -1095,6 +1261,33 @@ for(const button of homeButtons())button.addEventListener('click',()=>{
   if(['wonderland','adventure','regular','crazy','minis','together','three'].includes(kind))chooseStartingCharacter(launch,{require3D:kind==='three'});
   else launch();
 });
+function raviParticipants(count) {
+  const roster = participantRoster(count, { character, appearance: selectedAppearance() });
+  if (count === 2 && raviSecondChoice) {
+    const { id, appearance } = raviSecondChoice;
+    Object.assign(roster[1], appearance ? { appearance } : { character: id });
+  }
+  return roster;
+}
+const raviMap = setupRaviMap({
+  launch(id, count) {
+    raviField = id;
+    raviRoster = raviParticipants(count);
+    startGame();
+    if (!game) { raviField = null; raviRoster = null; raviMap.open(); }
+  },
+  leave() { if (raviPage) location.assign(publicURL('')); else openHome(); },
+  chooseCharacter: (index, refresh) => index ? chooseStartingCharacter(refresh, {
+    selectionId: raviSecondChoice?.id || raviParticipants(2)[1].character,
+    onSelect: choice => { raviSecondChoice = choice; }
+  }) : chooseStartingCharacter(refresh),
+  characterName(index) {
+    const player = raviParticipants(2)[index];
+    return player.appearance?.name || CHARACTER_NAMES[player.character];
+  },
+  portrait: () => characterPortrait(selectedAppearance()) || assetURL(CHARACTER_PROFILES[character].portrait)
+});
+function returnRaviMap() { stopGame(); raviMap.open(); }
 const wonderlandMap = setupWonderlandMap({state:()=>wonderland,save:persist,launch:startWonderland});
 function returnWonderlandMap() { stopGame(); wonderlandMap.open(); }
 function startWonderland(index) {
@@ -1156,6 +1349,7 @@ $('#campaign-start').addEventListener('click', () => startCampaign(campaignCompl
 $('#crazy-start').addEventListener('click', () => startCampaign(crazyCompleted ? 0 : crazyProgress, 'crazy'));
 for (const button of $$('[data-crazy]')) button.addEventListener('click', () => startCampaign(Number(button.dataset.crazy), 'crazy'));
 $('#next-level').addEventListener('click', () => {
+  if (game?.ravi) { returnRaviMap(); return; }
   if (wonderlandIndex !== null) { returnWonderlandMap(); return; }
   if (worldPlaying) { openWorldMap('play'); return; }
   if (adventureIndex !== null) { returnAdventureMap(); return; }
@@ -1169,20 +1363,21 @@ for (const button of $$('[data-together]')) button.addEventListener('click', () 
 });
 for (const button of $$('[data-together-room]')) button.addEventListener('click', () => enterRoom('create', '', seedTerrainLevel(togetherLevel(button.dataset.togetherRoom))));
 function togglePause() {
-  if (room?.role === 'guest') return;
+  if (room?.role === 'guest' || room?.mode === 'get-him') return;
   if (!game || (game.state !== 'playing' && game.state !== 'paused')) return;
   if (game.state === 'playing') { game.state = 'paused'; showResult(); }
   else { game.state = 'playing'; resetInput(); $('#game-overlay').hidden = true; canvas.focus({ preventScroll: true }); }
 }
 function pauseForDialog() { if (game?.state === 'playing') togglePause(); }
-$('#play-button').addEventListener('click', () => worldPlaying ? openWorldMap('play') : game ? stopGame() : chooseStartingCharacter(startGame));
+$('#play-button').addEventListener('click', () => worldPlaying ? openWorldMap('play') : room?.mode === 'get-him' ? leaveGetHim() : game ? stopGame() : chooseStartingCharacter(startGame));
 $('#restart-button').addEventListener('click', startGame);
 $('#pause-button').addEventListener('click', togglePause);
 $('#retry-button').addEventListener('click', () => adventureGameOver ? returnAdventureMap() : game?.state === 'paused' ? togglePause() : startGame());
-$('#return-button').addEventListener('click', () => wonderlandIndex !== null ? returnWonderlandMap() : worldPlaying ? openWorldMap('play') : adventureIndex !== null ? returnAdventureMap() : stopGame());
+$('#return-button').addEventListener('click', () => game?.ravi ? returnRaviMap() : room?.mode === 'get-him' ? leaveGetHim() : wonderlandIndex !== null ? returnWonderlandMap() : worldPlaying ? openWorldMap('play') : adventureIndex !== null ? returnAdventureMap() : stopGame());
 function roomError(message = '') { $('#room-error').textContent = message; $('#room-error').hidden = !message; }
 function showRoom() {
   closeMenu(); roomError();
+  if (room?.mode === 'get-him') { raceLobby.openRoom(room, networkLevel.name); return; }
   $('#join-room-form').hidden = !!room; $('#room-details').hidden = !room;
   if (room) { $('#room-code').textContent = room.code; $('#start-room').hidden = room.role === 'guest'; }
   $('#room-dialog').showModal();
@@ -1190,6 +1385,7 @@ function showRoom() {
 function receiveRoom(result) {
   if (!room) return;
   if (result.reconnecting) { $('#network-status').textContent = `${room.code} · Verbinding herstellen…`; return; }
+  if (room.mode === 'get-him') { receiveGetHim(result); return; }
   if (room.role === 'host') {
     guestPresent = result.guestPresent; remotePacket = result.input || {};
     if (guestPresent) game.players[1].appearance = normalizeAppearance(remotePacket.appearance);
@@ -1203,6 +1399,7 @@ function receiveRoom(result) {
       lastRoomFrame = result.frame;
       const previous = game.state, previousAppearance = JSON.stringify(game.player.appearance);
       game = unpackCoopGame(result.snapshot);
+      playRoomCues(result.snapshot);
       if (JSON.stringify(game.player.appearance) !== previousAppearance) updateUI();
       if (game.state === 'playing') { $('#game-overlay').hidden = true; $('#room-dialog').close(); }
       else if (game.state !== previous && ['paused', 'won'].includes(game.state)) showResult();
@@ -1210,29 +1407,103 @@ function receiveRoom(result) {
     }
   }
 }
-async function enterRoom(action, code = '', sourceLevel = level) {
+function receiveGetHim(result) {
+  const { started: wasStarted, finished: wasFinished } = room.race;
+  room.race = result.race;
+  raceLobby.update(room.race, room.role === 'host');
+  if (!room.race.started) return;
+  if (room.role === 'host') {
+    room.raceInputs = result.inputs;
+    if (!wasStarted) {
+      game = createGetHimGame(networkLevel, room.race.players);
+      room.raceTaps = game.players.map(() => ({}));
+      raceLobby.close();
+      prepareGameUI();
+    }
+    game.players.forEach((player, index) => {
+      if (room.race.players[index].active || player.departed) return;
+      Object.assign(player, { departed: true, respawn: 1, mounted: null });
+    });
+    if (game.state === 'playing' && !room.race.players.slice(1).some(player => player.active)) {
+      getHimDisconnected('De uitdagers hebben de kamer verlaten.');
+    }
+    if (room?.race.finished && !wasFinished) showResult();
+    return;
+  }
+  if (!result.snapshot || result.frame <= lastRoomFrame) return;
+  const previous = game.state;
+  lastRoomFrame = result.frame;
+  game = unpackCoopGame(result.snapshot, room.race.index);
+  if (previous === 'waiting') {
+    raceLobby.close();
+    prepareGameUI();
+  }
+  playRoomCues(result.snapshot);
+  if (game.state === 'won' && previous !== 'won') showResult();
+  updateGameHud();
+}
+async function getHimCommand(command) {
+  if (room?.mode !== 'get-him' || room.role !== 'host' || room.race.started || roomBusy) return;
+  roomBusy = true; raceLobby.setBusy(true); raceLobby.error();
+  try { await roomRequest({ action: 'sync', code: room.code, token: room.token, command }); }
+  catch (error) { raceLobby.error(error.message); }
+  finally { roomBusy = false; raceLobby.setBusy(false); }
+}
+async function enterRoom(action, code = '', sourceLevel = level, mode = null) {
   if (roomBusy || room || game) return;
   roomBusy = true; roomError(); updateUI(); $('#join-room-form button').disabled = true;
+  if (mode === 'get-him') { raceLobby.error(); raceLobby.setBusy(true); }
   try {
     if (action === 'create') createGame(sourceLevel);
     const sharedLevel = clone(sourceLevel);
-    const result = await roomRequest(action === 'create' ? { action, level: sharedLevel, character } : { action, code });
+    const identity = { character, appearance: selectedAppearance() };
+    const result = await roomRequest(action === 'create' ? { action, level: sharedLevel, mode, ...identity } : { action, code, mode, ...identity });
     networkLevel = action === 'create' ? sharedLevel : validateLevel(result.level);
     guestPresent = false; remotePacket = {}; remoteTaps = {}; lastRoomFrame = -1;
+    roomAudioSequence = 0;
+    heardRoomAudio = Number.isSafeInteger(result.snapshot?.audioCues?.at?.(-1)?.[0]) ? result.snapshot.audioCues.at(-1)[0] : 0;
     Object.assign(tapCounts, { jump: 0, fire: 0, mount: 0, pipe: 0, special: 0 });
-    game = result.snapshot ? unpackCoopGame(result.snapshot) : createCoopGame(networkLevel, action === 'create' ? character : result.character);
-    if (!result.snapshot) game.state = 'waiting';
-    if (action === 'join') game.player = game.players[1];
-    else game.players[0].appearance = normalizeAppearance(selectedAppearance());
-    room = new RoomConnection(result,
-      () => room.role === 'host' ? { snapshot: packCoopGame(game) } : { input: { ...input, appearance: selectedAppearance(), taps: { ...tapCounts } } },
-      receiveRoom, error => { stopGame(); toast(error.message || 'De verbinding is verbroken. Maak een nieuwe kamer.'); });
-    prepareGameUI(); showRoom();
-    $('#room-message').textContent = room.role === 'host' ? 'Wachten op de tweede speler…' : 'Je bent aangesloten. De andere speler start het avontuur.';
-    $('#start-room').disabled = true;
+    const isRace = result.mode === 'get-him';
+    if (isRace) {
+      game = createGame(networkLevel, { character });
+      game.player.appearance = normalizeAppearance(selectedAppearance());
+      game.state = 'waiting';
+    } else {
+      game = result.snapshot ? unpackCoopGame(result.snapshot) : createCoopGame(networkLevel, action === 'create' ? character : result.character);
+      if (!result.snapshot) game.state = 'waiting';
+      if (action === 'join') game.player = game.players[1];
+      else game.players[0].appearance = normalizeAppearance(selectedAppearance());
+    }
+    room = new RoomConnection({ code: result.code, token: result.token, role: result.role, mode: result.mode, race: result.race },
+      () => {
+        if (room.role === 'guest') return { input: { ...input, appearance: selectedAppearance(), taps: { ...tapCounts } } };
+        if (isRace && (!game.getHim || room.race.finished)) return {};
+        const recent = performance.now() - 1200;
+        const audioCues = roomAudioCues.filter(cue => cue.at >= recent).map(cue => cue.entry);
+        return { snapshot: { ...packCoopGame(game), audioCues } };
+      },
+      receiveRoom, error => {
+        const message = error.message || 'De verbinding is verbroken. Maak een nieuwe kamer.';
+        if (isRace) getHimDisconnected(message);
+        else { stopGame(); toast(message); }
+      });
+    prepareGameUI();
+    if (isRace) {
+      $('#room-dialog').close();
+      raceLobby.openRoom(room, networkLevel.name);
+    } else {
+      showRoom();
+      $('#room-message').textContent = room.role === 'host' ? 'Wachten op de tweede speler…' : 'Je bent aangesloten. De andere speler start het avontuur.';
+      $('#start-room').disabled = true;
+    }
     room.poll();
-  } catch (error) { roomError(error.message); toast(error.message); }
-  finally { roomBusy = false; $('#join-room-form button').disabled = false; updateUI(); }
+  } catch (error) {
+    if (mode === 'get-him') raceLobby.error(error.message);
+    else { roomError(error.message); toast(error.message); }
+  } finally {
+    roomBusy = false; $('#join-room-form button').disabled = false; updateUI();
+    if (mode === 'get-him') raceLobby.setBusy(false);
+  }
 }
 $('#create-room').addEventListener('click', () => enterRoom('create'));
 $('#join-room').addEventListener('click', showRoom);
@@ -1262,6 +1533,12 @@ document.addEventListener('keydown', event => {
   if (!event.ctrlKey && !event.metaKey && event.code === 'KeyH') { toggleInterface(); return; }
   if (event.code === 'Escape') { togglePause(); return; }
   if (game) {
+    if (game.ravi && game.players && Object.hasOwn(raviSecondKeys, event.code)) {
+      event.preventDefault();
+      if (!keys.has(event.code)) raviSecondActions.add(raviSecondKeys[event.code]);
+      keys.add(event.code);
+      return;
+    }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyX', 'KeyR', 'KeyE', 'Space', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
       event.preventDefault();
       if (game.state === 'playing' && !keys.has(event.code) && actionKeys[event.code]) queueAction(actionKeys[event.code]);
@@ -1278,7 +1555,15 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('keyup', event => { keys.delete(event.code); updateInput(); });
 for (const button of $$('[data-key]')) {
-  button.addEventListener('pointerdown', event => { if (!game || game.state !== 'playing') return; event.preventDefault(); button.setPointerCapture(event.pointerId); touchKeys.set(event.pointerId, button.dataset.key); if (['left', 'right', 'jump', 'fire', 'mount', 'pipe', 'special'].includes(button.dataset.key)) queueAction(button.dataset.key); updateInput(); });
+  button.addEventListener('pointerdown', event => {
+    if (!game || game.state !== 'playing') return;
+    event.preventDefault(); button.setPointerCapture(event.pointerId);
+    const key = button.dataset.key;
+    touchKeys.set(event.pointerId, key);
+    if (key.startsWith('p2-')) raviSecondActions.add(key.slice(3));
+    else if (['left', 'right', 'jump', 'fire', 'mount', 'pipe', 'special', 'crouch'].includes(key)) queueAction(key);
+    updateInput();
+  });
   const release = event => { touchKeys.delete(event.pointerId); updateInput(); };
   button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
 }
@@ -1288,9 +1573,10 @@ window.addEventListener('pagehide', () => { persist(); room?.close(); });
 function pollController() {
   const characterOpen = $('#starting-character-dialog').open;
   const wonderOpen = wonderlandMap.isOpen(), mapOpen = adventureMap.isOpen(), homeOpen = $('#start-screen').open, miniOpen = smallGames.isOpen();
-  const enabled = !document.hidden && document.hasFocus() && (characterOpen || wonderOpen || mapOpen || homeOpen || miniOpen || !$('#world-shell').inert && !$('dialog[open]') && !document.activeElement?.matches('input,select,textarea'));
+  const raceOpen = raceLobby.isOpen(), raviOpen = raviMap.isOpen();
+  const enabled = !document.hidden && document.hasFocus() && (characterOpen || raviOpen || wonderOpen || mapOpen || homeOpen || miniOpen || raceOpen || !$('#world-shell').inert && !$('dialog[open]') && !document.activeElement?.matches('input,select,textarea'));
   const sample = controller.poll(navigator, enabled);
-  const secondMiniSample = secondMiniController.poll(navigator, enabled && miniOpen, controller.index);
+  const secondMiniSample = secondMiniController.poll(navigator, enabled && (miniOpen || !!game?.ravi && !!game.players), controller.index);
   const status = $('#controller-status');
   const label = sample.status === 'connected' ? `Controller verbonden: ${sample.name}`
     : sample.status === 'unsupported' ? 'Deze controller heeft geen standaardindeling. Gebruik een controller met Xbox- of PlayStation-indeling.'
@@ -1315,16 +1601,24 @@ function pollController() {
     else for(const action of sample.pressed) { const dir={left:'left',right:'right',up:'up',pipe:'down'}[action];if(dir)moveHome(dir);else if(action==='jump'||action==='pause')homeButtons()[homeIndex].click();else if((action==='fire'||action==='cancel'))$('#start-screen').close(); }
     return;
   }
+  if (raviOpen) { raviMap.handleController(sample); controllerInput = emptyGamepadControls(); updateInput(); return; }
   if (wonderOpen) { wonderlandMap.handleController(sample); controllerInput = emptyGamepadControls(); updateInput(); return; }
   if (mapOpen) { adventureMap.handleController(sample); controllerInput = emptyGamepadControls(); updateInput(); return; }
+  if (raceOpen) { controllerInput = emptyGamepadControls(); updateInput(); raceLobby.handleController(sample); return; }
   if (sample.pressed.includes('pause')) {
-    if (!game) startGame();
+    if (!game && !raviPage) startGame();
     else togglePause();
-  } else if (sample.pressed.includes('jump') && game && ['won', 'dead'].includes(game.state) && room?.role !== 'guest') {
+  } else if (sample.pressed.includes('jump') && room?.race?.finished && game?.state === 'won') {
+    leaveGetHim();
+  } else if (sample.pressed.includes('jump') && game && !game.getHim && ['won', 'dead'].includes(game.state) && room?.role !== 'guest') {
     if (!$('#next-level').hidden) $('#next-level').click();
     else $('#retry-button').click();
   }
   controllerInput = game?.state === 'playing' ? sample.controls : emptyGamepadControls();
+  if (game?.ravi && game.players && game.state === 'playing') {
+    raviSecondPad = secondMiniSample.controls;
+    for (const action of secondMiniSample.pressed) if (action in raviSecondPad) raviSecondActions.add(action);
+  }
   updateInput();
   if (game?.state === 'playing') {
     for (const action of sample.pressed) if (['left', 'right', 'jump', 'fire', 'mount', 'pipe'].includes(action)) queueAction(action);
@@ -1350,10 +1644,14 @@ function animate(timestamp) {
       const stepInput = { ...input };
       for (const action of pendingActions) stepInput[action] = true;
       pendingActions.clear();
-      if (room) stepCoopGame(game, [stepInput, remoteControls(remotePacket, remoteTaps)], 1 / 120);
+      if (game.ravi) stepRaviGame(game, [stepInput, game.players ? takeRaviSecondInput() : null]);
+      else if (game.getHim) {
+        const others = room.raceTaps.slice(1).map((taps, i) => remoteControls(room.raceInputs[i + 1], taps));
+        stepCoopGame(game, [stepInput, ...others], 1 / 120);
+      } else if (room) stepCoopGame(game, [stepInput, remoteControls(remotePacket, remoteTaps)], 1 / 120);
       else stepGame(game, stepInput, 1 / 120);
       accumulator -= 1 / 120;
-      for (const event of game.events) playSound(event);
+      playGameCues(game.events);
     }
     if (adventureLaunching && !game.player.rocketStage && game.rocketIntro <= 0) {
       adventureLaunching = false; playLevel = seedTerrainLevel(adventureLevel(adventureIndex)); startGame();
@@ -1364,6 +1662,9 @@ function animate(timestamp) {
     scroll.scrollLeft = cameraPosition;
     const scale = worldDisplayHeight / (activeLevel().tiles.length * TILE);
     scroll.scrollTop = Math.max(0, Math.min(worldDisplayHeight - scroll.clientHeight, (game.player.y + game.player.h / 2) * scale - scroll.clientHeight * .6));
+    if (game.ravi && game.players) {
+      raviSecondCamera = followCamera(raviSecondCamera, game.players[1], scale, raviSecondView.clientWidth, worldDisplayWidth, elapsed, motionPreference.matches);
+    }
     if (game.keyReveal) {
       keyCameraOrigin ||= { x: scroll.scrollLeft, y: scroll.scrollTop };
       const door = game.keyReveal.door;
@@ -1373,39 +1674,106 @@ function animate(timestamp) {
     } else keyCameraOrigin = null;
     sceneEffects.observe(game, motionPreference.matches);
     updateGameHud();
-    if (game.state !== 'playing') showResult();
+    if (game.state !== 'playing' && !game.getHim) showResult();
   } else accumulator = 0;
-  if ($('#start-screen').open || smallGames.isOpen() || $('#platformer3d-dialog') || document.hidden) { gameDepthCache.dispose(); gameBackgroundRaster.dispose(); renderQuality.reset(); requestAnimationFrame(animate); return; }
+  updateWorldAudio();
+  if (raviMap.isOpen() || $('#start-screen').open || smallGames.isOpen() || $('#platformer3d-dialog') || document.hidden) { gameDepthCache.dispose(); gameBackgroundRaster.dispose(); renderQuality.reset(); requestAnimationFrame(animate); return; }
   if ($('dialog[open]')) renderQuality.reset();
   // Keep the raster fixed during the layer comparison: change one variable only.
   else if (!renderProbe && renderQuality.observe(timestamp, screenDensity)) resizeWorldRaster();
   const pixelsPerUnit = worldDisplayWidth / (activeLevel().width * TILE);
   const probeDrawStarted = renderProbe ? performance.now() : 0;
+  const centerX = game?.ravi ? Math.max(0, (scroll.clientWidth - worldDisplayWidth) / 2) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(renderResolution, 0, 0, renderResolution, -scroll.scrollLeft * screenDensity, -scroll.scrollTop * screenDensity);
+  ctx.setTransform(renderResolution, 0, 0, renderResolution, (centerX - scroll.scrollLeft) * screenDensity, -scroll.scrollTop * screenDensity);
   gameDepthCache.scale = renderResolution * backgroundResolutionScale;
   drawWorld(ctx, activeLevel(), { grid, game, beltStart, time: game ? game.time : timestamp / 1000, hover, character, effects: sceneEffects, reducedMotion: motionPreference.matches, depthLayers, depthPanelCache: lightBackground ? optionalDepthPanels : null, backgroundRaster: lightBackground ? gameBackgroundRaster : null, viewport: { left: scroll.scrollLeft / pixelsPerUnit, right: (scroll.scrollLeft + scroll.clientWidth) / pixelsPerUnit, top: scroll.scrollTop / pixelsPerUnit, bottom: (scroll.scrollTop + scroll.clientHeight) / pixelsPerUnit } });
+  if (game?.ravi && game.players) {
+    const width = raviSecondView.clientWidth, height = raviSecondView.clientHeight;
+    const raster = viewportRenderSize(width, height, pixelsPerUnit, screenDensity);
+    if (raviSecondCanvas.width !== raster.width) raviSecondCanvas.width = raster.width;
+    if (raviSecondCanvas.height !== raster.height) raviSecondCanvas.height = raster.height;
+    const player = game.players[1];
+    const top = Math.max(0, Math.min(worldDisplayHeight - height, (player.y + player.h / 2) * pixelsPerUnit - height * .6));
+    const left = raviSecondCamera;
+    const center = Math.max(0, (width - worldDisplayWidth) / 2);
+    raviSecondContext.setTransform(1, 0, 0, 1, 0, 0);
+    raviSecondContext.clearRect(0, 0, raster.width, raster.height);
+    raviSecondContext.setTransform(raster.scale, 0, 0, raster.scale, (center - left) * raster.density, -top * raster.density);
+    drawWorld(raviSecondContext, activeLevel(), {
+      game, time: game.time, effects: sceneEffects, reducedMotion: motionPreference.matches, depthLayers,
+      viewport: { left: left / pixelsPerUnit, right: (left + width) / pixelsPerUnit, top: top / pixelsPerUnit, bottom: (top + height) / pixelsPerUnit }
+    });
+  }
   if (renderProbe) renderProbeCost = { logicMs: probeDrawStarted - probeStarted, drawMs: performance.now() - probeDrawStarted };
   requestAnimationFrame(animate);
 }
 for (const image of $$('img[data-asset]')) image.src = assetURL(image.dataset.asset);
+
+function prepareStartBackground() {
+  const background = $('.start-background');
+  const canvas = document.createElement('canvas');
+  const outlinePeriod = 48;
+  canvas.width = canvas.height = outlinePeriod * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.strokeStyle = '#9da7b0';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(2.5, 2.5, outlinePeriod - 5, outlinePeriod - 5, 8);
+  ctx.stroke();
+  background.style.setProperty('--start-outline-period', `${outlinePeriod}px`);
+  background.style.setProperty('--start-outline-image', `url("${canvas.toDataURL()}")`);
+
+  const blockCell = 104;
+  const blockPeriod = blockCell * 2;
+  canvas.width = canvas.height = blockPeriod * 2;
+  ctx.scale(2, 2);
+  drawTile(ctx, 1, 16, 16, 72);
+  drawTile(ctx, 2, blockCell + 16, 16, 72);
+  drawTile(ctx, 2, 16, blockCell + 16, 72);
+  drawTile(ctx, 1, blockCell + 16, blockCell + 16, 72);
+  background.style.setProperty('--start-block-period', `${blockPeriod}px`);
+  background.style.setProperty('--start-block-image', `url("${canvas.toDataURL()}")`);
+}
+
+function prepareStartPictures() {
+  for (const picture of $$('#start-screen [data-background-asset]')) {
+    picture.style.backgroundImage = `url("${assetURL(picture.dataset.backgroundAsset)}")`;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 280;
+  for (const [mode, previewLevel] of [
+    ['regular', campaignLevel(0)],
+    ['together', togetherLevel()],
+    ['builder', level]
+  ]) {
+    preview(canvas, previewLevel, { focusStart: true });
+    $(`[data-home="${mode}"] .start-picture`).style.backgroundImage = `url("${canvas.toDataURL('image/webp')}")`;
+  }
+
+  canvas.width = 800;
+  canvas.height = 440;
+  drawMiniPreview(canvas.getContext('2d'), canvas.width, canvas.height);
+  $('[data-home="minis"] .start-picture').style.backgroundImage = `url("${canvas.toDataURL('image/webp')}")`;
+}
+
 async function startIllustratedGame() {
   $('#loading-retry').hidden = true;
   $('#loading-status').textContent = 'Je avontuur wordt klaargezet…';
   try {
-    await Promise.all([loadLook(), loadCrazyBackgrounds(), loadCharacterArt(), loadCharacterCallbacks(), startCollectionSync()]);
+    await Promise.all([loadLook(), loadCrazyBackgrounds(), loadCharacterArt(), loadCharacterCallbacks(), raviPage ? null : startCollectionSync()]);
     renderResolution = 2;
     for (const name of Object.keys(CHARACTER_PROFILES)) characterPortraits[name] = assetURL(CHARACTER_PROFILES[name].portrait);
     for (const button of $$('[data-character]')) button.querySelector('img').src = characterPortraits[button.dataset.character];
     document.body.classList.add('illustrated-look');
     makePalette(); updateUI();
     for (const canvas of $$('[data-preview]')) preview(canvas, exampleLevel(canvas.dataset.preview));
-    preview($('#home-regular-preview'), campaignLevel(0), { focusStart:true });
-    preview($('#home-crazy-preview'), crazyLevel(0), { focusStart:true });
-    preview($('#home-together-preview'), togetherLevel(), { focusStart:true });
-    preview($('#home-builder-preview'), level, { focusStart:true });
-    drawMiniPreview($('#home-mini-preview').getContext('2d'),480,200);
+    prepareStartBackground();
+    prepareStartPictures();
     preview($('#featured-preview'), campaignLevel(0));
     preview($('#crazy-preview'), crazyLevel(0), { focusStart: true });
     for (const image of $$('[data-campaign-preview]')) preview(image, campaignLevel(Number(image.dataset.campaignPreview)), { focusStart: true });
@@ -1416,8 +1784,9 @@ async function startIllustratedGame() {
       $('#world-shell').style.removeProperty('visibility');
       $('#world-shell').inert = false;
       $('#loading-screen').hidden = true;
-      openHome();
-      if (storageProblem) toast('De vorige sessie kon niet worden geladen. Je kunt een gedownload levelbestand openen.');
+      if (raviPage) raviMap.open();
+      else openHome();
+      if (storageProblem && !raviPage) toast('De vorige sessie kon niet worden geladen. Je kunt een gedownload levelbestand openen.');
     });
   } catch (error) {
     $('#loading-status').textContent = error.name === 'ImageLoadError' ? 'Niet alle afbeeldingen konden worden geladen. Bekijk de meldingen hieronder.' : `${error.message}. Verbeter het genoemde bestand en kies Opnieuw proberen.`;

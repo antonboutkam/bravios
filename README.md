@@ -57,6 +57,7 @@ Kies op het startscherm **Speel 3D-voorbeeld**, of maak een kopie via **Bouw een
 
 ## Documentatie
 
+- [Stijlgids van Bravios](docs/stijl/README.md) met veldvoorbeelden, personages, monsters, bouwonderdelen en beeldprompts.
 - [Structuren aanpassen](public_html/gameplay/STRUCTURES.md): bouwblokken, buizen, mechanismen en hun JSON/PNG-bestanden.
 - [Vijanden en bazen aanpassen](public_html/gameplay/enemies/README.md): eigenschappen in JSON en animaties in PNG.
 - [Studentenhandleiding](docs/student/README.md): installatie, starten, broncode en werking.

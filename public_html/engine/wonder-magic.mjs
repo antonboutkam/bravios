@@ -20,6 +20,7 @@ function wonderOpen(game) {
 export function stepWonderMagic(game,input,dt,clear) {
   const m=game.wonderland;if(!m)return input;
   const p=game.player;
+  const previousGravity=m.gravity;
   // Enter every boss arena with normal gravity and controls, including the wall-crystal route.
   if(m.bossType!=null&&!m.arenaEntered&&p.x>=156*32){
     m.arenaEntered=true;m.reverse=0;m.gravity='down';m.gravityTime=0;
@@ -60,8 +61,9 @@ export function stepWonderMagic(game,input,dt,clear) {
       if(o.kind===expected){m.sequence++;o.used=true;if(m.sequence===3)wonderOpen(game);}
       else {m.sequence=0;for(const b of m.objects)if(['red','yellow','blue'].includes(b.kind))b.used=false;}
     }
-    game.events.push('coin');
+    game.events.push(['red','yellow','blue','color'].includes(o.kind) ? 'gem' : 'coin');
   }
+  if (m.gravity !== previousGravity) game.events.push(m.gravity === 'down' ? 'gravityreset' : 'reverse');
   return m.reverse>0?{...input,left:input.right,right:input.left}:input;
 }
 export function moveWonderGravity(game,input,dt,moveBody) {

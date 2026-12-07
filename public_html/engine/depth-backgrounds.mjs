@@ -12,6 +12,7 @@ const DEPTH_PALETTES = {
   winter: ['#94c7e5','#f0f7f4','#a0bed3','#759db7','#416e85','#d8ecf1'],
   moon: ['#080d26','#38455d','#55647e','#76839b','#a0aabe','#d5dde3'],
   castle: ['#111420','#303142','#25283a','#3b3d52','#515166','#ac9474'],
+  haunted: ['#181326','#423046','#28243d','#3b2b42','#514053','#ffcf8b'],
   underwater: ['#67d3df','#164d7b','#397a99','#2b8e99','#39a99b','#b6d7b6'],
   'underwater-night': ['#040c23','#173a52','#173c57','#215b70','#3c9b9d','#9adbc9'],
   'wonder-forest': ['#472b88','#d7b0db','#a291c4','#7561a0','#584878','#cbd9af'],
@@ -67,8 +68,47 @@ function depthArch(ctx,x,top,bottom,w,color,light) {
   ctx.strokeStyle=color;ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(x-w/2,top+40);ctx.quadraticCurveTo(x,top-28,x+w/2,top+40);ctx.stroke();
   ctx.strokeStyle=light;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-w/2-4,bottom);ctx.lineTo(x-w/2-4,top+42);ctx.quadraticCurveTo(x,top-15,x+w/2+4,top+42);ctx.stroke();
 }
+function paintHauntedPanel(ctx, index, height, palette) {
+  const floor = height - 64;
+  if (index === 0) {
+    const top = Math.max(42, floor - 310);
+    for (const x of [130, 400, 670]) {
+      ctx.fillStyle = '#19152a';
+      ctx.beginPath(); ctx.moveTo(x - 40, top + 145); ctx.lineTo(x - 40, top + 42);
+      ctx.quadraticCurveTo(x, top - 27, x + 40, top + 42);
+      ctx.lineTo(x + 40, top + 145); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = palette[2]; ctx.lineWidth = 13; ctx.stroke();
+      ctx.strokeStyle = palette[4]; ctx.lineWidth = 2; ctx.stroke();
+      ctx.save(); ctx.clip();
+      if (x === 400) depthOval(ctx, '#9087bb', x + 12, top + 43, 17, 17);
+      else for (const [dx, dy] of [[-18, 37], [14, 48], [25, 25]]) depthOval(ctx, '#7f729f', x + dx, top + dy, 1.1, 1.1);
+      depthPolygon(ctx, '#37314f', [[x - 40, top + 128], [x - 17, top + 96], [x + 8, top + 115], [x + 32, top + 84], [x + 40, top + 101], [x + 40, top + 146], [x - 40, top + 146]]);
+      ctx.fillStyle = palette[4]; ctx.fillRect(x - 2, top, 4, 145); ctx.fillRect(x - 40, top + 67, 80, 4); ctx.restore();
+      ctx.fillStyle = palette[4]; ctx.fillRect(x - 55, top + 144, 110, 7);
+    }
+  } else if (index === 1) {
+    ctx.fillStyle = '#21182d'; ctx.fillRect(0, floor - 92, DEPTH_PERIOD, 4);
+    ctx.fillStyle = palette[3]; ctx.fillRect(0, floor - 88, DEPTH_PERIOD, 88);
+    for (let x = 0; x < DEPTH_PERIOD; x += 48) {
+      ctx.fillStyle = '#32233a'; ctx.fillRect(x, floor - 79, 3, 79);
+      ctx.fillStyle = '#63445b'; ctx.fillRect(x + 4, floor - 79, 1, 79);
+    }
+  } else {
+    for (const x of [55, 566]) {
+      const flameY = floor - 122;
+      const glow = ctx.createRadialGradient(x, flameY, 2, x, flameY, 56);
+      glow.addColorStop(0, '#ffbb7755'); glow.addColorStop(1, '#ffbb7700');
+      depthOval(ctx, glow, x, flameY, 56, 56);
+      ctx.fillStyle = '#1b1426'; ctx.fillRect(x - 4, flameY + 17, 8, 18);
+      ctx.fillStyle = '#9c6c66'; ctx.fillRect(x - 12, flameY + 15, 24, 4);
+      ctx.fillStyle = '#d4a589'; ctx.fillRect(x - 3, flameY + 4, 6, 11);
+      depthOval(ctx, palette[5], x, flameY, 3, 5);
+    }
+  }
+}
 function paintDepthPanel(ctx, theme, index, height) {
   const p=DEPTH_PALETTES[theme]||DEPTH_PALETTES.grass;
+  if (theme === 'haunted') { paintHauntedPanel(ctx, index, height, p); return; }
   const floor=height-64,water=theme.startsWith('underwater')||theme==='wonder-sea',winter=theme==='winter',moon=theme==='moon',indoor=theme==='castle';
   // Paint one repeat; its neighbours are drawn once by the viewport loop.
   const base=0;
@@ -239,7 +279,7 @@ export function drawDepthBackground(ctx,height,theme,{left=0,right=768,camera=0,
   const p=DEPTH_PALETTES[theme]||DEPTH_PALETTES.grass;
   ctx.save();
   const sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,p[0]);sky.addColorStop(1,p[1]);ctx.fillStyle=sky;ctx.fillRect(left,0,right-left,height);
-  if(theme!=='castle'){
+  if(theme!=='castle' && theme!=='haunted'){
     const night=theme==='night'||theme==='moon'||theme==='underwater-night'||theme.startsWith('wonder-');
     if(night){
       const layer={speed:.035},origin=depthLayerOrigin(camera,layer,reducedMotion);

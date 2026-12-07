@@ -10,7 +10,7 @@ function collectionField(mixed $level): void {
     if (!is_array($level) || ($level['version'] ?? null) !== 1 || !collectionName($level['name'] ?? null)) collectionError(400, 'Ongeldig veld.');
     $three = ($level['kind'] ?? '') === 'platformer3d';
     if (!collectionInteger($level['width'] ?? null, 20, $three ? 80 : 360) || !collectionInteger($level['height'] ?? 16, 16, $three ? 32 : 64)
-        || !in_array($level['theme'] ?? '', $three ? ['grass','winter','castle','sunset'] : ['grass','sunset','night','castle','winter','underwater','underwater-night','moon'], true)) collectionError(400, 'Ongeldige veldafmetingen of omgeving.');
+        || !in_array($level['theme'] ?? '', $three ? ['grass','winter','castle','sunset'] : ['grass','sunset','night','castle','haunted','winter','underwater','underwater-night','moon'], true)) collectionError(400, 'Ongeldige veldafmetingen of omgeving.');
     if ($three) {
         if (!collectionInteger($level['depth'] ?? null, 20, 80) || !is_array($level['objects'] ?? null) || !array_is_list($level['objects']) || count($level['objects']) > 600) collectionError(400, 'Ongeldig 3D-veld.');
         $ids = [];
@@ -26,7 +26,7 @@ function collectionField(mixed $level): void {
         if (!is_array($level['tiles'] ?? null) || !array_is_list($level['tiles']) || count($level['tiles']) !== $height) collectionError(400, 'Ongeldig bouwveld.');
         foreach ($level['tiles'] as $row) {
             if (!is_array($row) || !array_is_list($row) || count($row) !== $level['width']) collectionError(400, 'Ongeldige rij.');
-            foreach ($row as $tile) if (!collectionInteger($tile, 0, 101) || in_array($tile, [13,48,78,79,81], true)) collectionError(400, 'Ongeldig blokje.');
+            foreach ($row as $tile) if ((!collectionInteger($tile, 0, 101) && !in_array($tile, [104,105], true)) || in_array($tile, [13,48,78,79,81], true)) collectionError(400, 'Ongeldig blokje.');
         }
         // Incomplete drafts are allowed: a missing start or finish must not prevent saving.
     }

@@ -262,6 +262,68 @@ export const CHARACTER_CATALOG = [
     }
   },
   {
+    "model3d": {
+      "file": "gameplay/characters/blubbermonster/3d/model.glb"
+    },
+    "id": "blubbermonster",
+    "name": "Blubbermonster",
+    "portrait": "gameplay/characters/blubbermonster/images/portrait.png",
+    "settings": {
+      "2d": {
+        "parachute": true,
+        "runAnimation": "frames",
+        "balance": {
+          "health": 6,
+          "power": 4
+        }
+      }
+    },
+    "views": {
+      "side": {
+        "poses": {
+          "idle": "gameplay/characters/blubbermonster/images/platform/idle.png",
+          "side": "gameplay/characters/blubbermonster/images/platform/side.png",
+          "run": "gameplay/characters/blubbermonster/images/platform/run.png",
+          "jump": "gameplay/characters/blubbermonster/images/platform/jump.png",
+          "victory": "gameplay/characters/blubbermonster/images/platform/victory.png",
+          "land": "gameplay/characters/blubbermonster/images/platform/land.png",
+          "ride": "gameplay/characters/blubbermonster/images/platform/ride.png",
+          "walk": "gameplay/characters/blubbermonster/images/platform/walk.png",
+          "walk-1": "gameplay/characters/blubbermonster/images/platform/walk-1.png",
+          "walk-2": "gameplay/characters/blubbermonster/images/platform/walk-2.png",
+          "walk-3": "gameplay/characters/blubbermonster/images/platform/walk-3.png",
+          "walk-4": "gameplay/characters/blubbermonster/images/platform/walk-4.png",
+          "run-1": "gameplay/characters/blubbermonster/images/platform/run-1.png",
+          "run-2": "gameplay/characters/blubbermonster/images/platform/run-2.png",
+          "run-3": "gameplay/characters/blubbermonster/images/platform/run-3.png",
+          "run-4": "gameplay/characters/blubbermonster/images/platform/run-4.png"
+        },
+        "frame": "side"
+      },
+      "front": {
+        "poses": {
+          "idle": "gameplay/characters/blubbermonster/images/platform/idle.png",
+          "side": "gameplay/characters/blubbermonster/images/platform/side.png",
+          "run": "gameplay/characters/blubbermonster/images/platform/run.png",
+          "jump": "gameplay/characters/blubbermonster/images/platform/jump.png",
+          "victory": "gameplay/characters/blubbermonster/images/platform/victory.png",
+          "land": "gameplay/characters/blubbermonster/images/platform/land.png",
+          "ride": "gameplay/characters/blubbermonster/images/platform/ride.png",
+          "walk": "gameplay/characters/blubbermonster/images/platform/walk.png",
+          "walk-1": "gameplay/characters/blubbermonster/images/platform/walk-1.png",
+          "walk-2": "gameplay/characters/blubbermonster/images/platform/walk-2.png",
+          "walk-3": "gameplay/characters/blubbermonster/images/platform/walk-3.png",
+          "walk-4": "gameplay/characters/blubbermonster/images/platform/walk-4.png",
+          "run-1": "gameplay/characters/blubbermonster/images/platform/run-1.png",
+          "run-2": "gameplay/characters/blubbermonster/images/platform/run-2.png",
+          "run-3": "gameplay/characters/blubbermonster/images/platform/run-3.png",
+          "run-4": "gameplay/characters/blubbermonster/images/platform/run-4.png"
+        },
+        "frame": "idle"
+      }
+    }
+  },
+  {
     "id": "pinball",
     "name": "Pinball",
     "portrait": "gameplay/characters/pinball/images/ball.png",

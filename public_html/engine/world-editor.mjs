@@ -1,5 +1,5 @@
-import { THEMES } from './engine.mjs?v=40';
-import { WORLD_MAP, worldId, createWorld, exampleWorld3D, validateWorld, addWorldNode, toggleWorldLink, removeWorldNode, configureWorldNode } from './worlds.mjs?v=collections-1';
+import { THEMES } from './engine.mjs?v=47';
+import { WORLD_MAP, worldId, createWorld, exampleWorld3D, validateWorld, addWorldNode, toggleWorldLink, removeWorldNode, configureWorldNode } from './worlds.mjs?v=haunted-1';
 
 import { requires3D, characters3D } from './games/platformer3d/access.mjs';
 
@@ -31,7 +31,7 @@ export function setupWorldEditor({ worlds, selectedWorld, selectWorld, save, edi
     if (text !== undefined) el.textContent = text;
     return el;
   }
-  const themeColors = { grass:'#7ca56c', sunset:'#d99b67', night:'#6b648d', castle:'#625e72', winter:'#a7ccd7', underwater:'#4e9cba', 'underwater-night':'#385b86', moon:'#979cad' };
+  const themeColors = { grass:'#7ca56c', sunset:'#d99b67', night:'#6b648d', castle:'#625e72', haunted:'#775473', winter:'#a7ccd7', underwater:'#4e9cba', 'underwater-night':'#385b86', moon:'#979cad' };
   function paintMap() {
     const focused = document.activeElement?.getAttribute('data-world-node');
     svg.replaceChildren();

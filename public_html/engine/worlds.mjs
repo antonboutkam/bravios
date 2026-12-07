@@ -1,4 +1,4 @@
-import { THEMES, blankLevel, clone, resizeLevel, resizeUnderground, seedTerrainLevel, validateLevel, positions } from './engine.mjs?v=44';
+import { THEMES, blankLevel, clone, resizeLevel, resizeUnderground, seedTerrainLevel, validateLevel, positions } from './engine.mjs?v=47';
 
 import { validateLevel3D, createLevel3D, resizeLevel3D } from './games/platformer3d/level.mjs';
 const validateField = data => data?.kind === 'platformer3d' ? validateLevel3D(data) : validateLevel(data);

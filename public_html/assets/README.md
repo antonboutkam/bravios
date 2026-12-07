@@ -7,8 +7,8 @@
 | [backgrounds/](backgrounds/README.md) | Achtergrondillustraties en wereldkaarten |
 | [scenery/](scenery/README.md) | Decoratlas en interfacebeelden onder `scenery/ui/` |
 | [effects/](effects/README.md) | Plaatjes voor beeldeffecten; huidige effecten worden door code getekend |
-| [music/](music/README.md) | Plaats voor opgenomen muziek; er zijn nog geen muziekbestanden gekoppeld |
-| [sounds/](sounds/README.md) | Plaats voor geluidseffecten; het huidige geluid wordt met Web Audio opgewekt |
+| [music/](music/README.md) | Muziekloops per wereld |
+| [sounds/](sounds/README.md) | Geluidseffecten en jingles |
 
 Afbeeldingen die bij een spelonderdeel horen, blijven bij het profiel onder `../gameplay/`. Gedeelde oudere vellen voor terrein, objecten en beloningen staan bij `gameplay/platforms/images/`, `gameplay/interactables/images/` en `gameplay/powerups/images/`.
 

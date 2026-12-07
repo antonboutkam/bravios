@@ -1,4 +1,5 @@
 """Start Bravios met Python 3, zonder extra pakketten."""
+from io import BytesIO
 import json
 import os
 from functools import partial
@@ -14,8 +15,21 @@ class Handler(SimpleHTTPRequestHandler):
                       ".mjs": "text/javascript; charset=utf-8"}
 
     def send_head(self):
+        route = unquote(urlsplit(self.path).path)
+        if route in ("/rw", "/rw/", "/ravis-world"):
+            self.send_response(302)
+            self.send_header("Location", "/ravis-world/")
+            self.end_headers()
+            return None
+        if route == "/ravis-world/":
+            html = (ROOT / "index.html").read_bytes().replace(b"<head>", b'<head><base href="../">', 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            return BytesIO(html)
         # Python voert geen PHP uit. Geef ook nooit PHP-broncode terug.
-        if unquote(urlsplit(self.path).path).lower().endswith(".php"):
+        if route.lower().endswith(".php"):
             data = json.dumps({"error": "Samenspel vereist PHP. Start php server/server.php."}).encode()
             self.send_response(503)
             self.send_header("Content-Type", "application/json; charset=utf-8")

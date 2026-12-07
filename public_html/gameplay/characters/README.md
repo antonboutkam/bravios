@@ -187,7 +187,7 @@ export function telSprongen(context) {
 
 `?? 0` begint bij nul als de teller nog ontbreekt. `% 3` berekent de rest van delen door drie. Bij 3, 6 en 9 is die rest nul en verschijnt de tekst.
 
-De data en bonuspunten blijven tijdens dit veld bewaard, ook in grotten, buizen, co-opspelstanden en na co-oprespawn. Een herstart of nieuw veld begint opnieuw. Het tijdelijke schild en de speciale wachttijd worden bij co-oprespawn gewist. Gebruik geen gedeelde veranderlijke tellers buiten je functies: die zouden bij meerdere spelers door elkaar lopen.
+De data en bonuspunten blijven tijdens dit veld bewaard, ook in grotten, buizen, co-opspelstanden en na co-oprespawn. Een herstart of nieuw veld begint opnieuw. Bij co-oprespawn vervalt het schild. In een wedstrijd loopt de wachttijd door, bij gewoon samenspel begint de wachttijd opnieuw. Gebruik geen gedeelde veranderlijke tellers buiten je functies: die zouden bij meerdere spelers door elkaar lopen.
 
 Je data mag maximaal 32 velden bevatten. Gebruik veldnamen die met een letter beginnen en daarna letters, cijfers of underscores bevatten (maximaal 32 tekens). Waarden zijn getallen tussen -1.000.000 en 1.000.000, tekst van maximaal 160 tekens, `true`, `false` of `null`. Gebruik geen objecten, arrays, functies of DOM-elementen als waarde.
 
@@ -197,12 +197,15 @@ Je data mag maximaal 32 velden bevatten. Gebruik veldnamen die met een letter be
 | --- | --- |
 | `context.showMessage(tekst, seconden)` | Toont maximaal 100 tekens gedurende maximaal vijf seconden. Standaard twee seconden. Een volgende melding vervangt de vorige. |
 | `context.addBonusPoints(aantal)` | Voegt maximaal tien hele bonuspunten per aanroep toe. De statusbalk toont jouw bonus. |
+| `context.usePower(soort)` | Vraagt vanuit `onSpecial` één effect aan. De returnwaarde is `true` bij acceptatie. Opties zijn `bean`, `syrup`, `dash`, `boost`, `glide` en `cloud`. |
 | `context.heal(aantal)` | Herstelt maximaal één levenspunt per aanroep, tot je maximale leven. Standaard één. Je kunt iemand die afgegaan is hiermee niet terugbrengen. |
 | `context.giveShield(seconden)` | Geeft een apart tijdelijk schild, standaard drie seconden en maximaal drie seconden. Het stopt één gewone treffer. Lava, verplettering en vallen blijven dodelijk. Een bestaand gewoon schild blijft afzonderlijk bewaard. |
 
 Negatieve en ongeldige getallen leveren geen beloning op; te grote waarden worden begrensd. De totale bonus is maximaal 1.000.000. Dit zijn grenzen per aanroep; schrijf zelf een voorwaarde als je een beloning maar af en toe wilt geven.
 
 Bonuspunten staan **los van echte muntjes**. Ze veranderen de muntjesuitdaging, muntjesvoorraad en avonturenwinkel niet. Je kunt zo leren met beloningen programmeren zonder de bestaande winregels te veranderen. Het spel voert wijzigingen uit nadat de callback zonder fout klaar is. Binnen dezelfde callback blijft `context.player` de oorspronkelijke momentopname.
+
+Gebruik `context.player.grounded` en `context.player.falling` om per situatie een kracht te kiezen. In de muntjeswedstrijd en de race Get Him delen krachten, herstel en schild één keuze per druk op E. Andere callbacks kunnen daar nog steeds tekst, bonuspunten en eigen tellers bijwerken. Een mislukte plaatsing gebruikt de wachttijd van de druk op E. Voorbeelden, grenzen, proefbaan en de inleverinstructies staan in [Geef je karakter een superkracht](../../../docs/student/geef-je-karakter-een-superkracht.md).
 
 ### Alle zes voorbeelden bij Anton
 

@@ -148,3 +148,131 @@ test('new rounds start fresh and API rewards are bounded without reviving a dead
   await loadCharacterCallbacks([anton],async()=>({...examples,reageerOpSchade(context){context.heal(1);}}));
   p.y=1000;stepGame(game,{});assert.equal(p.health,0);assert.equal(game.state,'dead');
 });
+
+test('leskracht: één effect per druk, één gewone treffer en een begrensde stuiterboon', async () => {
+  const calls = [];
+  await loadCharacterCallbacks([anton], async () => ({ ...examples, activeerSchild(c) {
+    calls.push(c.usePower('onbekend'), c.usePower('bean'), c.usePower('bean'));
+  }}));
+  const game = setup();
+  const p = game.player;
+  game.tiles[13][4] = 2;
+  stepGame(game, { special: true });
+  assert.deepEqual(calls, [false, true, false]);
+  let bounced = false;
+  for (let i = 0; i < 120; i++) {
+    stepGame(game, { special: true });
+    if (game.powerObjects[0]?.bounced) bounced = true;
+    if (game.powerObjects[0]) assert.ok(game.powerObjects[0].distance <= 192);
+  }
+  assert.ok(bounced);
+  assert.equal(game.powerObjects.length, 0);
+  assert.equal(calls.length, 3);
+
+  const level = blankLevel();
+  level.tiles[13][5] = 6;
+  const targetGame = createGame(level, { character: 'anton' });
+  stepGame(targetGame, { special: true });
+  for (let i = 0; i < 90; i++) stepGame(targetGame, {});
+  assert.equal(targetGame.enemies[0].alive, false);
+  assert.ok(p.callbackState.specialCooldown > 6);
+});
+
+test('leskracht: stroop halveert de verplaatsing in de plas en verdwijnt na twee seconden', async () => {
+  await loadCharacterCallbacks([anton], async () => ({ ...examples, activeerSchild(c) { c.usePower('syrup'); } }));
+  const level = blankLevel();
+  level.tiles[13][5] = 6;
+  const games = [createGame(level, { character: 'anton' }), createGame(level, { character: 'anton' })];
+  for (const g of games) {
+    for (let i = 0; i < 8; i++) stepGame(g, {});
+    g.enemies[0].x = g.player.x + g.player.w + 27;
+  }
+  const x = games[0].enemies[0].x;
+  stepGame(games[0], { special: true });
+  stepGame(games[1], {});
+  assert.equal(games[0].powerObjects[0].kind, 'syrup');
+  assert.ok(Math.abs(2 * (x - games[0].enemies[0].x) - (x - games[1].enemies[0].x)) < .001);
+  for (let i = 0; i < 241; i++) stepGame(games[0], {});
+  assert.equal(games[0].powerObjects.length, 0);
+});
+
+test('leskracht: dash met botsing, uitgestelde dash en de twee standen van de maanlaarzen', async () => {
+  let mode = 'dash';
+  await loadCharacterCallbacks([anton], async () => ({ ...examples, activeerSchild(c) {
+    const kind = mode === 'maan' ? c.player.falling ? 'glide' : 'boost' : mode;
+    assert.equal(c.usePower(kind), true);
+  }}));
+  for (const wall of [false, true]) {
+    const g = setup(), p = g.player, x = p.x;
+    if (wall) g.tiles[13][4] = 2;
+    stepGame(g, { special: true });
+    for (let i = 0; i < 40; i++) stepGame(g, {});
+    assert.ok(Math.abs(p.x - (wall ? 4 * 32 - p.w : x + 64)) < .01);
+  }
+  const delayed = setup(), p = delayed.player;
+  stepGame(delayed, { jump: true });
+  const start = p.x;
+  stepGame(delayed, { special: true });
+  assert.ok(p.motionPower.pending > 0);
+  assert.equal(p.x, start);
+  for (let i = 0; i < 150; i++) stepGame(delayed, {});
+  assert.ok(Math.abs(p.x - start - 64) < .01);
+
+  mode = 'maan';
+  const up = setup();
+  stepGame(up, { special: true });
+  assert.ok(up.player.vy < -300);
+  const down = setup();
+  Object.assign(down.player, { y: 120, vy: 450, grounded: false });
+  stepGame(down, { special: true });
+  assert.equal(down.player.vy, 85);
+  for (let i = 0; i < 125; i++) stepGame(down, {});
+  assert.ok(down.player.vy > 85);
+});
+
+test('leskracht: de tweede speler kan op de wolk staan, ook na een snapshot; een muur blijft een muur', async () => {
+  await loadCharacterCallbacks([anton], async () => ({ ...examples, activeerSchild(c) {
+    c.data.geplaatst = c.usePower('cloud');
+  }}));
+  const g = createCoopGame(blankLevel(), 'anton');
+  for (let i = 0; i < 50; i++) stepCoopGame(g, [{}, {}]);
+  stepCoopGame(g, [{ special: true }, {}]);
+  const cloud = g.powerObjects[0], other = g.players[1];
+  Object.assign(other, { x: cloud.x + 2, y: cloud.y - other.h - 1, vy: 180, grounded: false });
+  stepCoopGame(g, [{}, {}]);
+  assert.equal(other.y + other.h, cloud.y);
+  assert.equal(other.grounded, true);
+  assert.deepEqual(unpackCoopGame(packCoopGame(g)).powerObjects, g.powerObjects);
+  for (let i = 0; i < 245; i++) stepCoopGame(g, [{}, {}]);
+  assert.equal(g.powerObjects.length, 0);
+  assert.ok(other.y + other.h > cloud.y);
+  const blocked = setup();
+  blocked.tiles[13][3] = 2;
+  stepGame(blocked, { special: true });
+  assert.equal(blocked.player.callbackState.data.geplaatst, false);
+  assert.equal(blocked.powerObjects?.length || 0, 0);
+});
+
+test('wedstrijd deelt één krachtkeuze met schild en herstel en bewaart de wachttijd bij afgaan', async () => {
+  await loadCharacterCallbacks([anton], async () => ({ ...examples,
+    telSprongen(c) { c.giveShield(3); c.heal(1); c.usePower('cloud'); },
+    activeerSchild(c) { c.usePower('bean'); c.heal(1); c.giveShield(3); }
+  }));
+  const level = blankLevel(); level.tiles[10][30] = 4;
+  level.challenge = { kind: 'coin-race', target: 1, seconds: 60 };
+  const g = createCoopGame(level, 'anton'), p = g.player;
+  for (let i = 0; i < 60; i++) stepCoopGame(g, [{}, {}]);
+  p.health = 2;
+  stepCoopGame(g, [{ jump: true }, {}]);
+  assert.equal(p.callbackState.shieldTime, 0);
+  assert.equal(p.health, 2);
+  assert.equal(g.powerObjects?.length || 0, 0);
+  stepCoopGame(g, [{ special: true }, {}]);
+  assert.equal(g.powerObjects.length, 1);
+  assert.equal(p.health, 2);
+  assert.equal(p.callbackState.shieldTime, 0);
+  p.y = 1000;
+  for (let i = 0; i < 200; i++) stepCoopGame(g, [{}, {}]);
+  assert.equal(p.respawn, 0);
+  assert.ok(p.callbackState.specialCooldown > 6);
+});

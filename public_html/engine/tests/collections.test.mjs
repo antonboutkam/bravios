@@ -12,7 +12,9 @@ import { createWorld, addWorldNode, configureWorldNode } from '../worlds.mjs';
 const token = 'a'.repeat(64), other = 'b'.repeat(64);
 function fixture() {
   const world = createWorld('Mijn wereld 🌍'); const node = addWorldNode(world,100,100);
-  configureWorldNode(world,node.id,{name:'Onder de grond',theme:'grass',width:40,height:16,undergroundDepth:8});
+  configureWorldNode(world,node.id,{name:'Onder het spookhuis',theme:'haunted',width:40,height:16,undergroundDepth:8});
+  node.level.tiles[12][10] = 104;
+  node.level.tiles[13][14] = 105;
   const three = addWorldNode(world,300,100);
   configureWorldNode(world,three.id,{name:'In 3D',theme:'grass',width:24,height:16,depth:24,kind:'platformer3d'});
   const level = resizeUnderground(blankLevel(40),8); level.tiles[13][2] = 0; // unfinished draft
@@ -24,7 +26,7 @@ const phpRequest = args => {
   if (result.error) throw Object.assign(new Error(result.error),{code:result.code});
   return result;
 };
-for (const [name, request] of [['Node',collectionRequest],['PHP',phpRequest]]) test(`${name}: persistente eigen collectie, ondergrond, 3D, heropenen, verwijderen en revisieconflict`,async()=>{
+for (const [name, request] of [['Node',collectionRequest],['PHP',phpRequest]]) test(`${name}: persistente eigen collectie, spookhuis, ondergrond, 3D, heropenen, verwijderen en revisieconflict`,async()=>{
   const directory = await mkdtemp(path.join(tmpdir(),'bravios-collection-'));
   const call = (method,body,key=token) => request({directory,token:key,method,body});
   try {

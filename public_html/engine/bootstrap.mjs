@@ -1,6 +1,6 @@
 import { loadStructureCatalog, validateStructureTiles } from './structures/load-catalog.mjs';
 import { replaceStructureCatalog, structureAssets } from './structures/runtime.mjs';
-import { loadEnemyCatalog } from './enemies/load-catalog.mjs';
+import { loadEnemyCatalog } from './enemies/load-catalog.mjs?v=haunted-1';
 import { replaceEnemyCatalog, enemyAssets } from './enemies/runtime.mjs';
 import { CHARACTER_CATALOG } from './characters/catalog.mjs';
 import { loadCharacterCatalog } from './characters/load-catalog.mjs?v=callbacks-1';
@@ -36,7 +36,7 @@ async function start() {
       const url = publicURL(path); url.searchParams.set('art', revision);
       return [path, url.href];
     }));
-    await import('./app.mjs?v=regular-zoom-1');
+    await import('./app.mjs?v=start-background-2');
   } catch (error) {
     document.querySelector('#loading-status').textContent = error.message;
     retry.hidden = false;

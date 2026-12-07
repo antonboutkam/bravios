@@ -28,7 +28,7 @@ export async function loadEnemyCatalog(readJSON) {
       const bool = (value, label) => { if (typeof value !== 'boolean') fail(`${label} moet true of false zijn.`); };
       if (!c || c.id !== id || typeof c.name !== 'string' || !c.name.trim()) fail('Geef een id gelijk aan de mapnaam en een naam.');
       if(c.description!==undefined && typeof c.description!=='string')fail('description moet tekst zijn.');
-      choice(c.kind, ['chainhead','ant','walker','robot','frog','turtle','dragon','plant','skeleton','spiky','hammer','bomb','crusher','plane','cloud','centipede','beetle','spikedbeetle','whale','jellyfish','bonefish','squid','seaweed','geyser','flatfish','moray','seastar','crab','wonder'], 'kind');
+      choice(c.kind, ['chainhead','ant','walker','robot','frog','turtle','dragon','plant','skeleton','spiky','hammer','bomb','crusher','plane','cloud','centipede','beetle','spikedbeetle','whale','jellyfish','bonefish','squid','seaweed','geyser','flatfish','moray','seastar','crab','wonder','ghost','haunted-skeleton'], 'kind');
       if (!Array.isArray(c.tileIds) || c.tileIds.some(n => !Number.isInteger(n) || n < 1 || n > 255)) fail('Ongeldige tileIds.');
       if(c.tileIds.some(n=>n<=101&&!ORIGINAL_TILES.has(n)))fail('tileIds overschrijft een bestaand bouwblok, rijdier of beloning. Gebruik een vrij nummer vanaf 102.');
       if (!Array.isArray(c.size) || c.size.length !== 2) fail('size moet [breedte, hoogte] zijn.');

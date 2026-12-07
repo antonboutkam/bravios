@@ -27,7 +27,7 @@ try {
         $sea = $level; $sea['theme'] = $theme; $sea['tiles'][5][15] = $id;
         checkRoom(roomLevel($sea) === $sea, 'zeedier en waterthema blijven in gedeeld level');
     }
-    foreach ([14,15,19,30,70,71,72,73,84,97,98] as $id) {
+    foreach ([14,15,19,30,70,71,72,73,84,97,98,104,105] as $id) {
         $custom = $level; $custom['tiles'][5][15] = $id;
         $custom['enemyDesigns'] = [['x'=>15,'y'=>5,'tileId'=>$id,'design'=>['hat'=>'crown']]];
         checkRoom(roomLevel($custom)['enemyDesigns'][0]['design']['hat'] === 'crown', 'onderdeelontwerp blijft bewaard');
@@ -39,6 +39,9 @@ try {
         $newLevel = $level; $newLevel['tiles'][5][15] = $newId;
         checkRoom(roomLevel($newLevel) === $newLevel, 'nieuw onderdeel blijft in gedeeld level');
     }
+    $haunted = $level; $haunted['theme'] = 'haunted';
+    $haunted['tiles'][8][2] = 104; $haunted['tiles'][13][12] = 105;
+    checkRoom(roomLevel($haunted) === $haunted, 'spookhuisthema en beide vijanden blijven in het gedeelde level');
     $longLevel = $level; $longLevel['tiles'][5][15] = 83;
     $longLevel['enemyDesigns'] = [['x'=>15,'y'=>5,'tileId'=>83,'design'=>['length'=>9]]];
     checkRoom(roomLevel($longLevel)['enemyDesigns'][0]['design']['length'] === 9, 'lengte duizendpoot blijft bewaard');
@@ -195,6 +198,54 @@ try {
     checkRoom(failsRoom(fn() => roomHandle([...$host, 'action' => 'sync'], $directory, 104), 410), 'kamer verlaten sluit de verbinding voor beide spelers');
     $host = roomHandle(['action' => 'create', 'level' => $level], $directory, 200);
     checkRoom(failsRoom(fn() => roomHandle(['action' => 'join', 'code' => $host['code']], $directory, 221), 410), 'verlaten host verloopt automatisch');
+
+    $raceHost = roomHandle(['action' => 'create', 'mode' => 'get-him', 'level' => $level, 'character' => 'boaz'], $directory, 300);
+    $raceCode = ['code' => $raceHost['code'], 'mode' => 'get-him'];
+    $hostSync = [...$raceCode, 'action' => 'sync', 'token' => $raceHost['token']];
+    $raceJoin = [...$raceCode, 'action' => 'join', 'character' => 'ravi'];
+    checkRoom($raceHost['race']['seconds'] === 60 && !$raceHost['race']['started'], 'Get Him opent met 60 seconden aanmeldtijd');
+    $state = roomHandle([...$hostSync, 'command' => 'start'], $directory, 301);
+    checkRoom(!$state['race']['started'], 'Get Him wacht op minstens één uitdager');
+    $state = roomHandle([...$hostSync, 'command' => 'extend'], $directory, 302);
+    checkRoom($state['race']['seconds'] === 118, 'verlengen voegt een minuut toe aan de resterende tijd');
+    $racers = [];
+    for ($i = 0; $i < 3; $i++) $racers[] = roomHandle($raceJoin, $directory, 303 + $i);
+    checkRoom($racers[2]['race']['index'] === 3 && count($racers[2]['race']['players']) === 4, 'drie uitdagers kunnen aansluiten en krijgen elk een eigen plek');
+    checkRoom(failsRoom(fn() => roomHandle($raceJoin, $directory, 306), 409), 'een vijfde speler kan niet aansluiten');
+    $guestSync = [...$raceCode, 'action' => 'sync', 'token' => $racers[2]['token']];
+    checkRoom(failsRoom(fn() => roomHandle([...$guestSync, 'command' => 'start'], $directory, 306), 403), 'uitdagers kunnen de race niet starten');
+    checkRoom(failsRoom(fn() => roomHandle([...$guestSync, 'command' => 'extend'], $directory, 306), 403), 'uitdagers kunnen de aanmeldtijd niet verlengen');
+    $state = roomHandle([...$hostSync, 'command' => 'start'], $directory, 307);
+    checkRoom($state['race']['started'] && $state['race']['seconds'] === 0, 'de maker kan vroeg starten');
+    checkRoom(failsRoom(fn() => roomHandle($raceJoin, $directory, 307), 409), 'na vroeg starten sluit de aanmelding');
+    roomHandle([...$raceCode, 'action' => 'leave', 'token' => $racers[0]['token']], $directory, 307);
+    $state = roomHandle([...$guestSync, 'input' => ['right' => true, 'taps' => ['jump' => 2]]], $directory, 307.1);
+    checkRoom(!$state['race']['players'][1]['active'] && $state['race']['index'] === 3, 'vertrekken laat de overige spelers op hun vaste raceplekken');
+    $state = roomHandle($hostSync, $directory, 307.2);
+    checkRoom($state['inputs'][3]['right'] && $state['inputs'][3]['taps']['jump'] === 2 && !$state['inputs'][2]['right'], 'input uit de hoogste spelersplek blijft gescheiden');
+    $raceSnapshot = $snapshot;
+    $raceSnapshot['players'] = array_map(fn($player) => ['character' => $player['character'], 'x' => 100, 'y' => 420], $state['race']['players']);
+    $raceSnapshot['getHim'] = ['winner' => 3, 'countdown' => 0];
+    $raceSnapshot['state'] = 'won';
+    roomHandle([...$hostSync, 'snapshot' => $raceSnapshot], $directory, 307.3);
+    $raceSnapshot['getHim']['winner'] = 0;
+    roomHandle([...$hostSync, 'snapshot' => $raceSnapshot], $directory, 307.4);
+    $state = roomHandle($guestSync, $directory, 307.5);
+    checkRoom($state['race']['finished'] && $state['snapshot']['getHim']['winner'] === 3, 'de eerste gedeelde winnaar blijft staan');
+    roomHandle([...$hostSync, 'action' => 'leave'], $directory, 307.6);
+    $state = roomHandle($guestSync, $directory, 307.7);
+    checkRoom($state['snapshot']['getHim']['winner'] === 3, 'de uitslag blijft beschikbaar wanneer de maker vertrekt');
+
+    $raceHost = roomHandle(['action' => 'create', 'mode' => 'get-him', 'level' => $level], $directory, 400);
+    $raceJoin['code'] = $hostSync['code'] = $raceHost['code'];
+    $hostSync['token'] = $raceHost['token'];
+    foreach ([417, 434, 451] as $time) roomHandle($hostSync, $directory, $time);
+    checkRoom(!roomHandle($hostSync, $directory, 460)['race']['started'], 'bij afloop zonder uitdager start er niets');
+    checkRoom(failsRoom(fn() => roomHandle($raceJoin, $directory, 460), 409), 'aanmelden sluit precies na 60 seconden');
+    checkRoom(roomHandle([...$hostSync, 'command' => 'extend'], $directory, 461)['race']['seconds'] === 60, 'de maker kan een verstreken aanmeldtijd opnieuw openen');
+    foreach ([478, 495, 512] as $time) roomHandle($hostSync, $directory, $time);
+    roomHandle($raceJoin, $directory, 518);
+    checkRoom(roomHandle($hostSync, $directory, 521)['race']['started'], 'bij afloop met een uitdager start Get Him automatisch');
     echo "$checks kamertests geslaagd.\n";
 } finally {
     foreach (glob($directory . '/*.json') ?: [] as $file) unlink($file);

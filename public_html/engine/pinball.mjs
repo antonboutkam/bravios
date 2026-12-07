@@ -26,6 +26,9 @@ export function stepPinballTilt(game, inputs, dt) {
   const current = game.pinballTilt || 0;
   const angle = current + (target - current) * (1 - Math.exp(-10 * Math.min(dt, 1 / 30)));
   game.pinballTilt = Math.abs(angle) < .00001 && target === 0 ? 0 : angle;
+  const directionChanged = target !== 0 && Math.sign(target) !== game.pinballTiltDirection;
+  game.pinballTiltDirection = Math.sign(target);
+  return directionChanged;
 }
 export function rollPinball(player, tilt, gravity, dt, slope = 0) {
   // Opposite input brakes through gravity rather than replacing velocity.

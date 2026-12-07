@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -140 480 480">
+  <defs>
+    <linearGradient id="land" x2="100%" y2="100%">
+      <stop stop-color="#aacd89"/>
+      <stop offset="1" stop-color="#527d73"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 -140H480V340H0Z" fill="url(#land)"/>
+  <path d="M75 130L200 65L330 130L410 60" fill="none" stroke="#f5e0ae" stroke-width="10"/>
+  <g fill="#fff8e5" stroke="#63844b" stroke-width="5">
+    <circle cx="75" cy="130" r="25"/>
+    <circle cx="200" cy="65" r="25"/>
+    <circle cx="330" cy="130" r="25"/>
+    <circle cx="410" cy="60" r="25"/>
+  </g>
+  <g fill="#405b35" font-size="24" text-anchor="middle">
+    <text x="75" y="138">1</text>
+    <text x="200" y="73">2</text>
+    <text x="330" y="138">3</text>
+    <text x="410" y="68">4</text>
+  </g>
+</svg>

@@ -12,7 +12,7 @@ export function mergeCollections(local, remote) {
 }
 
 export class CollectionSync {
-  constructor({ endpoint, token, request = globalThis.fetch, status = () => {} }) {
+  constructor({ endpoint, token, request = globalThis.fetch.bind(globalThis), status = () => {} }) {
     Object.assign(this, { endpoint, token, request, status });
     this.revision = 0; this.ready = false; this.running = null; this.pending = null; this.lastSent = '';
   }
