@@ -1,15 +1,20 @@
+import { stepPowerObjects, stepMotionPower, landOnCloud, inSyrup } from './characters/superpowers.mjs';
+import { resetPlayerVitals, ensurePlayerVitals, rechargePower, spendPower } from './player-vitals.mjs';
+import { runCharacterCallback, stepCharacterCallbacks, finishCharacterCallbacks } from './characters/callbacks.mjs';
 import { STRUCTURE_CATALOG } from './structures/catalog.mjs';
 import { structureProfile, structureSetting, structureIs, structureCollision, structurePipes, structureRewards, structureTiles, structureSolidTile } from './structures/runtime.mjs';
 import { ENEMY_CATALOG } from './enemies/catalog.mjs';
 import { enemyProfile, enemySetting, stompResponse } from './enemies/runtime.mjs';
 import { createFirebars, firebarHits } from './firebars.mjs?v=1';
 import { createSwingPlatforms, stepSwingPlatforms, bounceDonut, moveOnVine, clearVine } from './swing-platforms.mjs?v=1';
-import { stepWonderFoe, meetWonderFoe, hitWonderFoe, wonderFoeContact, stepWonderExits } from './wonder-foes.mjs?v=1';
-import { stepWonderMagic, moveWonderGravity, wonderBodies } from './wonder-magic.mjs?v=7';
+import { stepWonderFoe, meetWonderFoe, hitWonderFoe, wonderFoeContact, stepWonderExits } from './wonder-foes.mjs?v=soundpack-1';
+import { stepWonderMagic, moveWonderGravity, wonderBodies } from './wonder-magic.mjs?v=soundpack-1';
 import { SEA_ITEMS, SEA_KINDS, SEA_MOUNTS, isWaterTheme, isSeaEnemy, isSeaMount, initSeaEnemy, updateSeaEnemy, seaBodies, seaCurrent, blowSeaEnemies } from './sea-life.mjs?v=4';
 import { ENEMY_KINDS, validateEnemyDesigns, pruneEnemyDesigns } from './enemy-design.mjs?v=5';
-import { validateBelts, createMechanisms, mechanismBodies, stepMechanisms } from './mechanisms.mjs?v=2';
+import { validateBelts, createMechanisms, mechanismBodies, stepMechanisms } from './mechanisms.mjs?v=ravis-world-1';
 import { terrainChoice } from './terrain-rules.mjs?v=1';
+import { characterSettings2D } from './characters/shared/settings.mjs?v=health-power-1';
+import { isPinball, activePinball, fitPinball, stepPinballTilt, rollPinball } from './pinball.mjs?v=soundpack-1';
 export const TILE = 32;
 export const ROWS = 16;
 export const P_SWITCH_SECONDS = structureSetting(80,'durationSeconds',30);
@@ -21,8 +26,10 @@ export const RAINBOW_FART_SECONDS = 20;
 export const REVERSE_INTRO_SECONDS = 2.4;
 export const PARACHUTE_DROP = 3 * TILE;
 export const PARACHUTE_SPEED = 160;
+export const WALK_SPEED = 220;
+export const RUN_SPEED = 330;
 export const ROCKET_FUSE_SECONDS = 5.6;
-export const THEMES = { moon: 'Maanlandschap', grass: 'Groene heuvels', sunset: 'Zonsondergang', night: 'Sterrennacht', castle: 'Binnen in het kasteel', winter: 'Winterlandschap', underwater: 'Onder water', 'underwater-night': 'Onder water bij nacht' };
+export const THEMES = { moon: 'Maanlandschap', grass: 'Groene heuvels', sunset: 'Zonsondergang', night: 'Sterrennacht', castle: 'Binnen in het kasteel', haunted: 'Spookhuis', winter: 'Winterlandschap', underwater: 'Onder water', 'underwater-night': 'Onder water bij nacht' };
 export const CRAZY_BACKGROUNDS = ['teapots', 'candy', 'space', 'jellyfish'];
 export const HELPER_REWARDS = [9, 14, 19, 42, 31, 41];
 export const PIPE_TYPES = structurePipes();
@@ -121,15 +128,18 @@ for(const profile of STRUCTURE_CATALOG)for(const id of profile.tileIds){
  const item=ITEMS.find(item=>item.id===id);
  if(profile.editor.visible){if(item){item.name=profile.name;item.description=profile.description;}else ITEMS.push({id,name:profile.name,description:profile.description,category:'build'});}
 }
+const HAUNTED_KINDS = ['ghost', 'haunted-skeleton'];
+const hauntedTiles = ENEMY_CATALOG.filter(profile => HAUNTED_KINDS.includes(profile.kind)).flatMap(profile => profile.tileIds);
 export const PALETTE_GROUPS = [
   { id: 'sea', name: 'Onderwaterleven', items: SEA_ITEMS.map(item => item.id) },
+  { id: 'haunted', name: 'Spookhuis', items: hauntedTiles },
   { id: 'caves', name: 'Grotten en sleutels', items: [62, 63, 66, 64] },
   { id: 'mechanisms', name: 'Mechanieken', items: [101, 99, 100, 84, 80, 46, 47, 48, 70, 71, 72, 73] },
   { id: 'terrain', name: 'Grond en blokken', items: [1, 2, 65, 67, 68, 69, 75, 12, 26] },
   { id: 'questions', name: 'Vraagblokken', items: [3, 35, 36, 37, 38, 39, 40, 76] },
   { id: 'pipes', name: 'Buizen', items: Object.keys(PIPE_TYPES).map(Number) },
   { id: 'stars', name: 'Sterren', items: [14, 30] },
-  { id: 'enemies', name: 'Vijanden', items: ENEMY_CATALOG.filter(c=>c.group==='game'&&!Object.values(SEA_KINDS).includes(c.kind)).flatMap(c=>c.tileIds) },
+  { id: 'enemies', name: 'Vijanden', items: ENEMY_CATALOG.filter(c=>c.group==='game'&&!Object.values(SEA_KINDS).includes(c.kind)).flatMap(c=>c.tileIds).filter(id=>!hauntedTiles.includes(id)) },
   { id: 'rewards', name: 'Beloningen', items: [4, 9, 15, 19, 31, 16, 74, 41, 42, 43, 44] }
 ];
 for(const profile of STRUCTURE_CATALOG)if(profile.editor.visible){
@@ -264,17 +274,21 @@ export function resizeUnderground(level, depth) {
   pruneEnemyDesigns(copy);
   return copy;
 }
-export function createGame(level, { random = Math.random } = {}) {
+export function createGame(level, { random = Math.random, character } = {}) {
   const start = structureTiles('start').flatMap(id=>positions(level,id))[0];
   if (!start || !structureTiles('finish').flatMap(id=>positions(level,id)).length) throw new Error('Plaats eerst een startplek én een finishvlag.');
   const tiles = clone(level.tiles);
-  const player = { vineId: null, vineGrip: 0, vineCooldown: 0, inkTime: 0, inkX: 0, inkY: 0, blowTime: 0, x: start.x * TILE + 5, y: start.y * TILE + 4, w: 22, h: 28, vx: 0, vy: 0, grounded: false, fallDistance: 0, parachute: false, coyote: 0, buffer: 0, facing: 1, shield: false, shellHelmet: false, invincible: 0, star: 0, rainbow: 0, rainbowShoes: false, rainbowFart: 0, fartTrail: [], fartLength: 320, trail: [], trailTime: 0, cat: false, instinct: 0, instinctCooldown: 0, instinctX: 0, pipeCooldown: 0, pipeHeld: false, swimCooldown: 0, coins: 0, safeSpot: { x: start.x * TILE + 5, y: start.y * TILE + 4 }, helperGift: null, rocketStage: null, rocketFuse: 0, rocketTime: 0, rocketDuration: 0, rocketStartX: 0, rocketStartY: 0, rocketDirection: 1, rocketLastCount: 6, fire: false, ice: false, bubblegun: false, fireCooldown: 0, mounted: null, mountCooldown: 0 };
+  const player = { sprinting: false, moveDistance: 0, vineId: null, vineGrip: 0, vineCooldown: 0, inkTime: 0, inkX: 0, inkY: 0, blowTime: 0, x: start.x * TILE + 5, y: start.y * TILE + 4, w: 22, h: 28, vx: 0, vy: 0, grounded: false, fallDistance: 0, parachute: false, coyote: 0, buffer: 0, facing: 1, shield: false, shellHelmet: false, invincible: 0, star: 0, rainbow: 0, rainbowShoes: false, rainbowFart: 0, fartTrail: [], fartLength: 320, trail: [], trailTime: 0, cat: false, instinct: 0, instinctCooldown: 0, instinctX: 0, pipeCooldown: 0, pipeHeld: false, swimCooldown: 0, riftTime: 0, riftCooldown: 0, lastSpecial: false, coins: 0, safeSpot: { x: start.x * TILE + 5, y: start.y * TILE + 4 }, helperGift: null, rocketStage: null, rocketFuse: 0, rocketTime: 0, rocketDuration: 0, rocketStartX: 0, rocketStartY: 0, rocketDirection: 1, rocketLastCount: 6, fire: false, ice: false, bubblegun: false, fireCooldown: 0, mounted: null, mountCooldown: 0 };
+  if (character) player.character = character;
+  fitPinball(player);
+  player.pinballAngle = 0;
+  resetPlayerVitals(player);
   const enemies = Object.keys(enemyKinds).map(Number).flatMap(id => positions(level, id).map(({ x, y }) => {
     const kind = enemyKinds[id], profile = enemyProfile({kind,tileId:id}), width = kind === 'centipede' ? (level.enemyDesigns?.find(e => e.x === x && e.y === y)?.design.length ?? 4) * 24 : profile.size[0];
     const height = profile.size[1];
     return { catalogId: profile.key, design: clone(level.enemyDesigns?.find(e => e.x === x && e.y === y && e.tileId === id)?.design || null), kind, tileId: id, variant: id === 20 ? 'red' : id === 21 ? 'angry' : 'normal', x: kind === 'centipede' ? Math.min(x * TILE, level.width * TILE - width) : x * TILE + (32 - width) / 2, y: (y + 1) * TILE - height, w: width, h: height,
       vx: ['walker', 'turtle', 'skeleton', 'hammer', 'bomb', 'spiky', 'beetle', 'spikedbeetle'].includes(kind) ? -profile.movement.speed : kind === 'dragon' ? -profile.movement.speed : 0,
-      vy: 0, facing: -1, phase: kind === 'crusher' ? 'waiting' : kind === 'frog' ? 'tongue' : 'charge', phaseTime: 0, tongueLength: 0, frozen: 0,
+      vy: 0, facing: -1, phase: kind === 'crusher' ? 'waiting' : kind === 'frog' ? 'tongue' : HAUNTED_KINDS.includes(kind) ? 'idle' : 'charge', phaseTime: 0, tongueLength: 0, frozen: 0,
       baseY: (y + 1) * TILE - height, hp: profile.combat.health, maxHp: profile.combat.health, hitCooldown: 0, fuse: 0, safe: 0, grounded: false, alive: true };
   }));
   enemies.forEach(initSeaEnemy);
@@ -288,7 +302,7 @@ export function createGame(level, { random = Math.random } = {}) {
   for (const id of Object.keys(enemyKinds).map(Number)) for (const { x, y } of positions(level, id)) tiles[y][x] = 0;
   dinos.forEach(d => { tiles[Math.floor(d.y / TILE)][Math.floor(d.x / TILE)] = 0; });
   for (const id of structureTiles('moving-wall')) for (const { x, y } of positions(level, id)) tiles[y][x] = 0;
-  return { pSwitch: null, crumbling: [], sceneLevel: clone(level), caveState: { active: null, outside: null, rooms: {}, returns: [] }, caveLocks: caveLinks(level.tiles), keyReveal: null, ...createMechanisms(level), ...createSwingPlatforms(level), ...createFirebars(level), player, enemies, helpers, dinos, fireballs: [], hazards: positions(level, 84).map(({ x, y }) => ({ kind: 'chainhead', design: clone(level.enemyDesigns?.find(e => e.x === x && e.y === y && e.tileId === 84)?.design || null), anchorX: x * TILE + 16, anchorY: y * TILE + 16, x: x * TILE + 40, y: y * TILE, w: 28, h: 28, vx: 0, vy: 0, life: 1, hopTime: 0, grounded: false })), departingRockets: [], rocketIntro: 0, rocketCharacter: null, random, tiles, start: { ...start }, reversed: false, reverseIntro: 0, reverseCharacter: null, reverseReturnPipe: null, finish: structureTiles('finish').flatMap(id=>positions(level,id))[0], width: level.width, theme: level.theme, terrainSeed: level.terrainSeed ?? 0, challenge: level.challenge ? clone(level.challenge) : null, coins: 0, totalCoins: positions(level, 4).length + positions(level, 3).length, time: 0, state: 'playing', lastJump: false, lastMount: false, events: [] };
+  return { pinballTilt: 0, pSwitch: null, crumbling: [], sceneLevel: clone(level), caveState: { active: null, outside: null, rooms: {}, returns: [] }, caveLocks: caveLinks(level.tiles), keyReveal: null, ...createMechanisms(level), ...createSwingPlatforms(level), ...createFirebars(level), player, enemies, helpers, dinos, fireballs: [], hazards: positions(level, 84).map(({ x, y }) => ({ kind: 'chainhead', design: clone(level.enemyDesigns?.find(e => e.x === x && e.y === y && e.tileId === 84)?.design || null), anchorX: x * TILE + 16, anchorY: y * TILE + 16, x: x * TILE + 40, y: y * TILE, w: 28, h: 28, vx: 0, vy: 0, life: 1, hopTime: 0, grounded: false })), departingRockets: [], rocketIntro: 0, rocketCharacter: null, random, tiles, start: { ...start }, reversed: false, reverseIntro: 0, reverseCharacter: null, reverseReturnPipe: null, finish: structureTiles('finish').flatMap(id=>positions(level,id))[0], width: level.width, theme: level.theme, terrainSeed: level.terrainSeed ?? 0, challenge: level.challenge ? clone(level.challenge) : null, coins: 0, totalCoins: positions(level, 4).length + positions(level, 3).length, time: 0, state: 'playing', lastJump: false, lastMount: false, events: [] };
 }
 export function caveLinks(tiles) {
   const scan = id => positions({ tiles }, id).sort((a, b) => a.x - b.x || a.y - b.y);
@@ -309,7 +323,10 @@ function caveRoomLevel() {
 }
 function visitCave(game, door) {
   const players = game.players || [game.player], state = game.caveState;
-  for (const p of players) { p.mounted = null; p.w = 22; p.h = 28; }
+  game.powerObjects = [];
+  for (const p of players) delete p.motionPower;
+  const wasHaunted = game.theme === 'haunted';
+  for (const p of players) { p.mounted = null; p.w = isPinball(p) ? 24 : 22; p.h = isPinball(p) ? 24 : 28; }
   if (state.active === null) {
     const id = `${door.x},${door.y}`;
     state.returns = players.map(p => ({ x: p.x, y: p.y, safeSpot: clone(p.safeSpot), spawn: p.spawn ? clone(p.spawn) : null }));
@@ -326,7 +343,7 @@ function visitCave(game, door) {
     state.active = null; state.outside = null;
   }
   for (const p of players) Object.assign(p, { vineId: null, vineGrip: 0, vineCooldown: .35, vx: 0, vy: 0, grounded: false, fallDistance: 0, parachute: false, trail: [], fartTrail: [], coyote: 0, buffer: 0, jumpCut: false, rocketStage: null });
-  game.events.push('cave');
+  game.events.push(wasHaunted || game.theme === 'haunted' ? 'haunteddoor' : 'cave');
 }
 function findCaveKey(game, x, y) {
   game.tiles[y][x] = 0;
@@ -341,7 +358,8 @@ function stepKeyReveal(game, dt) {
     game.tiles[reveal.door.y][reveal.door.x] = 62;
     const lock = game.caveLocks.find(lock => lock.door.x === reveal.door.x && lock.door.y === reveal.door.y);
     if (lock) lock.unlocked = true;
-    reveal.opened = true; game.events.push('unlock');
+    reveal.opened = true;
+    game.events.push(game.theme === 'castle' ? 'castlegate' : game.theme === 'haunted' ? 'haunteddoor' : 'unlock');
   }
   if (reveal.elapsed >= reveal.duration - 1e-8) game.keyReveal = null;
 }
@@ -381,7 +399,10 @@ function stepPSwitches(game, dt) {
     world.pSwitch = null;
   }
 }
-function collectCoin(game) { game.coins++; game.player.coins = (game.player.coins || 0) + 1; game.events.push('coin'); }
+export function collectCoin(game) {
+  game.coins++; game.player.coins = (game.player.coins || 0) + 1; game.events.push('coin');
+  runCharacterCallback(game, game.player, 'onCollectCoin', { coins: game.player.coins, teamCoins: game.coins });
+}
 export function challengeResult(game) {
   if (!game.challenge) return null;
   const players = game.players || [game.player], scores = players.map(p => p.coins || 0);
@@ -454,7 +475,7 @@ function move(game, entity, dt, isPlayer = false) {
       entity.y = y * TILE + (structureCollision(id)?.topOffset ?? 0) - entity.h;
       entity.grounded = true;
       landed = true;
-      if (isPlayer && entity === game.player && structureIs(id,'spring')) { entity.vy = -structureSetting(id,'bounceSpeed',940); entity.grounded = false; entity.jumpCut = false; game.events.push('spring'); return { wall, landed: false, ceiling }; }
+      if (isPlayer && entity === game.player && structureIs(id,'spring')) { entity.vy = -structureSetting(id,'bounceSpeed',940); entity.grounded = false; entity.jumpCut = false; game.events.push(activePinball(entity) ? 'pinballbump' : 'spring'); return { wall, landed: false, ceiling }; }
       entity.vy = 0;
       if (isPlayer && entity === game.player && structureIs(id,'p-switch') && previousBottom <= y * TILE + .01) { pressPSwitch(game, x, y); entity.y += structureCollision(game.tiles[y][x])?.topOffset ?? 0; }
     } else {
@@ -469,6 +490,7 @@ function move(game, entity, dt, isPlayer = false) {
       entity.vy = 0;
     }
   }
+  if (isPlayer && entity === game.player && landOnCloud(game, entity, previousBottom)) landed = true;
   // Slopes have triangular collision; empty space above the diagonal stays free.
   if (!passesWalls) {
     const reach = Math.abs(entity.vx * dt) + 1;
@@ -616,8 +638,9 @@ function canOccupy(game, body) {
   return true;
 }
 export function worldTheme(game, fallback = 'grass') {
-  if ((game?.theme || fallback) === 'castle') return 'castle';
-  return (game?.players || (game ? [game.player] : [])).some(p => p.cat && !p.respawn) ? (isWaterTheme(game?.theme || fallback) ? 'underwater-night' : 'night') : game?.theme || fallback;
+  const theme = game?.theme || fallback;
+  if (theme === 'castle' || theme === 'haunted') return theme;
+  return (game?.players || (game ? [game.player] : [])).some(p => p.cat && !p.respawn) ? (isWaterTheme(theme) ? 'underwater-night' : 'night') : theme;
 }
 // Pair entrances and exits in left-to-right order. Bidirectional pipes pair in twos.
 export function pipeConnections(tiles) {
@@ -751,11 +774,16 @@ function dismountDino(game) {
   const sides = [p.facing, -p.facing].map(side => ({ x: dino.x + (side > 0 ? dino.w + 3 : -25), y: dino.y + dino.h - 28, w: 22, h: 28 }));
   const body = sides.find(candidate => canOccupy(game, candidate)) || { x: p.x + 3, y: p.y, w: 22, h: 28 };
   Object.assign(p, body); p.mounted = null; p.mountCooldown = .5; p.grounded = false; p.coyote = 0; p.vy = -180; p.jumpCut = false;
+  fitPinball(p, game.wonderland?.scale || 1);
   game.events.push('dismount');
 }
 export function frogTongue(enemy) {
   const length = enemy.tongueLength || 0;
   return { x: enemy.facing > 0 ? enemy.x + enemy.w : enemy.x - length, y: enemy.y + 11, w: length, h: 6 };
+}
+function enemyImpactCue(enemy, fallback) {
+  const sound = enemy.kind === 'ghost' ? 'ghost' : enemy.catalogId === 'bosses/castle-king' ? 'knight' : null;
+  return sound ? sound + (enemy.alive ? 'hit' : 'defeat') : fallback;
 }
 function hitEnemy(game, enemy, kind = 'fire') {
   if (enemy.kind === 'wonder') { hitWonderFoe(game,enemy,kind); return; }
@@ -768,8 +796,8 @@ function hitEnemy(game, enemy, kind = 'fire') {
   if (combat?.fireResponse === 'collapse') { collapseSkeleton(enemy); return; }
   if (enemy.hitCooldown > 0) return;
   enemy.hp=(enemy.hp ?? combat?.health ?? 1)-1; enemy.hitCooldown=combat?.hitCooldown ?? 0;
-  if(enemy.hp>0){game.events.push('hurt');return;}
-  enemy.alive = false; game.events.push('stomp');
+  if (enemy.hp <= 0) enemy.alive = false;
+  game.events.push(enemyImpactCue(enemy, enemy.alive ? 'hurt' : 'stomp'));
 }
 function collapseSkeleton(enemy) {
   if (enemy.phase !== 'fallen') { const height=Math.min(enemy.h,12);enemy.y+=enemy.h-height;enemy.h=height; }
@@ -797,7 +825,7 @@ function stompEnemy(game, enemy) {
     else enemy.vx = enemy.vx ? 0 : p.facing * 240;
     enemy.safe = .2;
   } else if(response === 'damage') { enemy.hp=(enemy.hp ?? 1)-1; if(enemy.hp<=0)enemy.alive=false; }
-  p.vy = -430; p.jumpCut = false; game.events.push('stomp');
+  p.vy = -430; p.jumpCut = false; game.events.push(enemyImpactCue(enemy, 'stomp'));
 }
 function updateHazards(game, dt) {
   const newborn = [];
@@ -876,10 +904,53 @@ function stepEnemyShooting(game,enemy,dt) {
   game.hazards.push({kind:s.projectile,x:enemy.x+(s.projectile==='spikeegg'?6:9),y:s.aim==='down'?enemy.y+enemy.h:enemy.y-8,w:s.projectile==='spikeegg'?14:s.projectile==='fire'?12:10,h:s.projectile==='spikeegg'?18:s.projectile==='fire'?12:10,vx:direction*s.speed,vy:s.verticalSpeed,life:s.life});
   if(s.projectile==='hammer')game.events.push('hammer');
 }
+function stepHauntedEnemy(game, enemy, dt) {
+  const ghost = enemy.kind === 'ghost';
+  const profile = enemyProfile(enemy);
+  const range = profile.settings.triggerRange ?? (ghost ? 320 : 176);
+  const { speed, turnAtEdges } = profile.movement;
+  let target = null, watched = false;
+  for (const p of game.players || [game.player]) {
+    if (p.respawn || p.departed) continue;
+    const dx = p.x + p.w / 2 - enemy.x - enemy.w / 2;
+    const dy = ghost ? p.y + p.h / 2 - enemy.y - enemy.h / 2 : p.y + p.h - enemy.y - enemy.h;
+    const distance = Math.hypot(dx, dy);
+    if (distance > range || !ghost && Math.abs(dy) > 64) continue;
+    if (ghost && dx * visualFacing(game, p) <= 0) watched = true;
+    if (!target || distance < target.distance) target = { dx, dy, distance };
+  }
+  if (target?.dx) enemy.facing = Math.sign(target.dx) * (game.reversed ? -1 : 1);
+  if (ghost) {
+    if (watched || !target?.distance) {
+      enemy.phase = watched ? 'watched' : 'idle';
+      enemy.vx = 0;
+      enemy.vy = 0;
+      return;
+    }
+    const scale = Math.min(speed / target.distance, 1 / dt);
+    if (enemy.phase !== 'chase') game.events.push('ghostattack');
+    enemy.phase = 'chase';
+    enemy.vx = target.dx * scale;
+    enemy.vy = target.dy * scale;
+    enemy.x += enemy.vx * dt;
+    enemy.y += enemy.vy * dt;
+    return;
+  }
+  const dx = target?.dx ?? 0;
+  const ahead = Math.floor((enemy.x + (dx > 0 ? enemy.w + 2 : -2)) / TILE);
+  const floor = Math.floor((enemy.y + enemy.h + 2) / TILE);
+  const atLedge = turnAtEdges && enemy.grounded && !enemy.slope && !structureSolidTile(tileAt(game, ahead, floor));
+  enemy.vx = atLedge ? 0 : Math.sign(dx) * Math.min(speed, Math.abs(dx) / dt);
+  enemy.vy = Math.min(900, enemy.vy + (game.theme === 'moon' ? 300 : 1800) * dt);
+  if (move(game, enemy, dt).wall) enemy.vx = 0;
+  enemy.phase = enemy.vx && enemy.grounded ? 'chase' : 'idle';
+  if (enemy.y > game.tiles.length * TILE + 64) enemy.alive = false;
+}
 function updateEnemy(game, enemy, dt) {
+  if (inSyrup(game, enemy)) dt *= .5;
   if (enemy.kind === 'wonder') { stepWonderFoe(game,enemy,dt,move); return; }
   const profile=enemyProfile(enemy);
-  const flight = (enemy.design?.fly || profile?.movement.type==='fly'&&!['dragon','cloud','plane'].includes(enemy.kind)) && !enemy.frozen && !enemy.bubbled && !['shell', 'fallen'].includes(enemy.phase);
+  const flight = (enemy.design?.fly || profile?.movement.type==='fly'&&!['dragon','cloud','plane','ghost'].includes(enemy.kind)) && !enemy.frozen && !enemy.bubbled && !['shell', 'fallen'].includes(enemy.phase);
   const x = enemy.x, y = enemy.y;
   if(!enemy.frozen&&!enemy.bubbled)stepEnemyShooting(game,enemy,dt);
   updateEnemyBase(game, enemy, dt);
@@ -901,7 +972,11 @@ function updateEnemyBase(game, enemy, dt) {
     enemy.bubbleTime += dt;
     enemy.x += Math.sin(enemy.bubbleTime * 2.5) * 12 * dt;
     enemy.vy = Math.max(-180, enemy.vy - 35 * dt); enemy.y += enemy.vy * dt;
-    if (enemy.y + enemy.h < enemy.bubbleExitY) enemy.alive = false;
+    if (enemy.y + enemy.h < enemy.bubbleExitY) {
+      enemy.alive = false;
+      if (enemy.kind === 'ghost') game.events.push('ghostdefeat');
+      if (enemy.catalogId === 'bosses/castle-king') game.events.push('knightdefeat');
+    }
     return;
   }
   if (enemy.frozen > 0) { enemy.frozen = Math.max(0, enemy.frozen - dt); enemy.tongueLength = 0; return; }
@@ -909,6 +984,7 @@ function updateEnemyBase(game, enemy, dt) {
   if (enemy.pushTime > 0) { enemy.pushTime = Math.max(0,enemy.pushTime-dt); enemy.vx=enemy.pushVx; enemy.vy=-70; move(game,enemy,dt); return; }
   if (enemy.kind === 'crusher') { updateCrusher(game, enemy, dt); return; }
   enemy.hitCooldown = Math.max(0, (enemy.hitCooldown || 0) - dt); enemy.safe = Math.max(0, (enemy.safe || 0) - dt);
+  if (HAUNTED_KINDS.includes(enemy.kind)) { stepHauntedEnemy(game, enemy, dt); return; }
   if (enemy.kind === 'beetle' && enemy.phase === 'folded') {
     enemy.phaseTime += dt;
     if (enemy.phaseTime >= enemySetting(enemy,'reviveSeconds',3) - 1e-8 && canOccupy(game, { ...enemy, y: enemy.y + enemy.h - (enemyProfile(enemy)?.size[1] ?? 26), h: enemyProfile(enemy)?.size[1] ?? 26 })) {
@@ -1025,32 +1101,49 @@ function updateFireballs(game, dt) {
       if (enemy.kind === 'wonder' && enemy.boss && !['ice','bubble'].includes(ball.kind)) { hitWonderFoe(game,enemy,ball.kind); }
       else if (ball.kind === 'bubble' && enemyProfile(enemy)?.combat.bubbleable) {
         Object.assign(enemy, { bubbled: true, bubbleTime: 0, bubbleExitY: (game.bubbleViewTop ?? Math.max(0, game.player.y - 300)) - 48, vx: 0, vy: -100, grounded: false, frozen: 0, fuse: 0, tongueLength: 0 });
-        game.events.push('bubblecatch');
+        game.events.push(enemyImpactCue(enemy, 'bubblecatch'));
       }
-      else if (ball.kind === 'ice' && enemyProfile(enemy)?.combat.freezeable) { enemy.frozen = FREEZE_SECONDS; enemy.tongueLength = 0; game.events.push('freeze'); }
+      else if (ball.kind === 'ice' && enemyProfile(enemy)?.combat.freezeable) { enemy.frozen = FREEZE_SECONDS; enemy.tongueLength = 0; game.events.push(enemyImpactCue(enemy, 'freeze')); }
       else if(ball.kind==='fire')hitEnemy(game, enemy);
       ball.alive = false; break;
     }
   }
   game.fireballs = game.fireballs.filter(ball => ball.alive);
 }
-function hurt(game, lethal = false) {
+export function hurt(game, lethal = false, { ignoreGrace = false } = {}) {
   const p = game.player;
-  if (p.rocketStage) return;
-  if (p.rainbow > 0 || (!lethal && (p.invincible > 0 || p.star > 0))) return;
+  if (game.state !== 'playing' || p.respawn > 0 || p.rocketStage) return;
+  ensurePlayerVitals(p);
+  if (p.rainbow > 0 || (!lethal && ((!ignoreGrace && p.invincible > 0) || p.star > 0))) return;
   if (p.vineId) clearVine(p);
   if (!lethal && p.shellHelmet) { p.shellHelmet = false; p.invincible = 1.5; game.events.push('hurt'); return; }
   if (!lethal && p.mounted) { dismountDino(game); p.invincible = 1.5; game.events.push('hurt'); return; }
+  if (!lethal && p.callbackState?.shieldTime > 0) { p.callbackState.shieldTime = 0; p.invincible = 1.5; p.vy = -280; game.events.push('hurt'); return; }
   if (!lethal && p.shield) { p.shield = false; p.invincible = 1.5; p.vy = -280; game.events.push('hurt'); return; }
-  if (!lethal && p.fire) { p.fire = false; p.invincible = 1.5; p.vy = -280; p.jumpCut = false; game.events.push('hurt'); return; }
-  if (!lethal && p.ice) { p.ice = false; p.invincible = 1.5; p.vy = -280; p.jumpCut = false; game.events.push('hurt'); return; }
-  if (!lethal && p.bubblegun) { p.bubblegun = false; p.invincible = 1.5; p.vy = -280; p.jumpCut = false; game.events.push('hurt'); return; }
-  if (!lethal && p.cat) { p.cat = false; p.instinct = 0; p.invincible = 1.5; p.vy = -280; p.jumpCut = false; game.events.push('hurt'); return; }
+  const previousHealth = p.health;
+  p.health = lethal ? 0 : Math.max(0, p.health - 1);
+  if (p.health > 0) {
+    p.cat = false; p.instinct = 0;
+    p.invincible = 1.5; p.vy = -280; p.jumpCut = false;
+    game.events.push('hurt');
+    runCharacterCallback(game, p, 'onDamage', { damage: previousHealth - p.health, lethal: false });
+    return;
+  }
+  p.power = 0; p.fire = false; p.ice = false; p.cat = false;
   p.parachute = false; p.fallDistance = 0;
   p.bubblegun = false; p.shellHelmet = false; p.rainbowFart = 0; p.fartTrail = [];
-  game.state = 'dead'; game.events.push('dead');
+  game.state = 'dead'; game.events.push(isPinball(p) ? 'pinballdead' : 'dead');
+  if (p.callbackState) p.callbackState.shieldTime = 0;
+  runCharacterCallback(game, p, 'onDamage', { damage: previousHealth, lethal: true });
 }
-export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
+export function stepGame(game, input = {}, dt = 1 / 120, advanceWorld = true) {
+  if (game.state !== 'playing') return;
+  const player = game.player;
+  stepGameState(game, input, dt, advanceWorld);
+  if (game.events.includes('jump') || game.events.includes('pinballlaunch')) runCharacterCallback(game, player, 'onJump');
+  finishCharacterCallbacks(game);
+}
+function stepGameState(game, input, dt, advanceWorld) {
   if (game.state !== 'playing') return;
   dt = Math.min(dt, 1 / 30);
   game.events = [];
@@ -1060,10 +1153,41 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
     return;
   }
   if (advanceWorld) { game.time += dt; stepPSwitches(game, dt); stepCrumbling(game, dt); }
+  if (advanceWorld) stepPowerObjects(game, dt, canOccupy, hitEnemy);
   const p = game.player;
+  ensurePlayerVitals(p);
+  stepCharacterCallbacks(game, p, input, dt);
+  if (!p.ducking) fitPinball(p, game.wonderland?.scale || 1);
+  if (game.rules?.crouch) {
+    if ((input.crouch || input.pipe) && !p.ducking) {
+      p.standingHeight = p.h;
+      p.h = Math.ceil(p.h * .55);
+      p.y += p.standingHeight - p.h;
+      p.ducking = true;
+    } else if (!(input.crouch || input.pipe) && p.ducking) {
+      const standing = { ...p, y: p.y + p.h - p.standingHeight, h: p.standingHeight };
+      if (canOccupy(game, standing)) {
+        p.y = standing.y; p.h = standing.h; p.ducking = false;
+      }
+    }
+  }
+  if (advanceWorld && !game.players && stepPinballTilt(game, [input], dt)) game.events.push('pinballshift');
+  rechargePower(p, dt);
+  const settings2D = characterSettings2D(p.character);
+  if (!settings2D.parachute) { p.parachute = false; p.fallDistance = 0; }
   if (advanceWorld) stepWonderExits(game,dt);
   p.wonderSlow=Math.max(0,(p.wonderSlow||0)-dt);
   input = stepWonderMagic(game, input, dt, canOccupy);
+  const specialPressed = !!input.special && !p.lastSpecial;
+  p.lastSpecial = !!input.special;
+  const respawning = p.respawn > 0;
+  if (specialPressed && p.character === 'vesper' && p.riftCooldown <= 0 && !p.mounted && !respawning && p.rocketStage !== 'flight') {
+    const direction = Number(!!input.right) - Number(!!input.left);
+    if (direction) p.facing = direction;
+    p.riftTime = .22; p.riftCooldown = 4.5; p.vx = p.facing * 620;
+    p.invincible = Math.max(p.invincible, .30); p.grounded = false; p.jumpCut = false;
+    game.events.push('rift');
+  }
   if (advanceWorld) for (const enemy of game.enemies) if (enemy.alive && enemy.kind === 'centipede') updateEnemy(game, enemy, dt);
   const ride = game.enemies.find(e => e.alive && e.kind === 'centipede' && p.grounded && Math.abs(p.y + p.h - (e.previousY ?? e.y)) < 2 && p.x + p.w > (e.previousX ?? e.x) && p.x < (e.previousX ?? e.x) + e.w);
   if (ride) { p.x += ride.x - (ride.previousX ?? ride.x); p.y += ride.y - (ride.previousY ?? ride.y); }
@@ -1071,6 +1195,7 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
   p.inkTime = Math.max(0,(p.inkTime || 0)-dt); p.blowTime = Math.max(0,(p.blowTime || 0)-dt);
   p.invincible = Math.max(0, p.invincible - dt);
   p.star = Math.max(0, p.star - dt); p.fireCooldown = Math.max(0, p.fireCooldown - dt); p.mountCooldown = Math.max(0, p.mountCooldown - dt);
+  p.riftTime = Math.max(0, (p.riftTime || 0) - dt); p.riftCooldown = Math.max(0, (p.riftCooldown || 0) - dt);
   p.rainbowFart = Math.max(0, (p.rainbowFart || 0) - dt);
   p.rainbow = p.rainbow - dt > 1e-8 ? p.rainbow - dt : 0; p.pipeCooldown = Math.max(0, p.pipeCooldown - dt);
   p.swimCooldown = Math.max(0, (p.swimCooldown || 0) - dt);
@@ -1128,6 +1253,7 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
   const waterRide = underwater && isSeaMount(p.mounted);
   const vineMoved = moveOnVine(game, input, dt, canOccupy);
   const wonderMoved = !vineMoved && moveWonderGravity(game, input, dt, move);
+  p.sprinting = !!input.run && !!(input.left !== input.right && (input.left || input.right)) && !underwater && !p.mounted && !p.cat && !p.slope && !wonderMoved && !vineMoved;
   if (!wonderMoved && !vineMoved) {
     p.coyote = p.grounded ? .10 : Math.max(0, p.coyote - dt);
     if (input.jump && !game.lastJump) p.buffer = .12;
@@ -1135,18 +1261,22 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
     game.lastJump = !!input.jump;
     const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const sliding = p.grounded && p.slope;
-    const target = (sliding ? p.slope * (underwater ? structureSetting(p.slopeTile,'waterSlideSpeed',150) : structureSetting(p.slopeTile,'slideSpeed',300)) + direction * structureSetting(p.slopeTile,'steerSpeed',75) : direction * (waterRide ? p.mounted.kind === 'dolphin' ? 310 : 210 : underwater ? 165 : p.mounted?.kind === 'quad' ? 330 : p.mounted ? 265 : 220)) * (p.wonderSlow > 0 ? .5 : 1);
+    const target = p.riftTime > 0 ? p.facing * 620 : (sliding ? p.slope * (underwater ? structureSetting(p.slopeTile,'waterSlideSpeed',150) : structureSetting(p.slopeTile,'slideSpeed',300)) + direction * structureSetting(p.slopeTile,'steerSpeed',75) : direction * (waterRide ? p.mounted.kind === 'dolphin' ? 310 : 210 : underwater ? 165 : p.mounted?.kind === 'quad' ? 330 : p.mounted ? 265 : p.sprinting ? RUN_SPEED : WALK_SPEED)) * (p.wonderSlow > 0 ? .5 : 1);
     // Direction changes on foot should take effect this step, instead of first
     // spending ~100 ms braking in the old direction. Keep special locomotion
     // and the extra momentum of a vine launch on their existing acceleration.
     const vineLaunch = p.vineCooldown > 0 && Math.abs(p.vx) > 220;
     const responsive = !underwater && !p.mounted && !sliding && !vineLaunch;
-    if (responsive && direction && p.vx * direction < 0) p.vx = 0;
-    const acceleration = (responsive ? p.grounded ? 9000 : 6000 : p.grounded ? 2400 : 1400) * dt;
-    p.vx += Math.max(-acceleration, Math.min(acceleration, target - p.vx));
+    if (activePinball(p)) {
+      rollPinball(p, game.pinballTilt || 0, underwater ? 500 : game.theme === 'moon' ? 300 : 1800, dt, sliding ? p.slope : 0);
+    } else {
+      if (responsive && direction && p.vx * direction < 0) p.vx = 0;
+      const acceleration = (responsive ? p.grounded ? 9000 : 6000 : p.grounded ? 2400 : 1400) * dt;
+      p.vx += Math.max(-acceleration, Math.min(acceleration, target - p.vx));
+    }
     if (direction) p.facing = direction;
     if (underwater && input.jump && p.swimCooldown <= 0) { p.vy = p.cat ? -340 : -260; p.swimCooldown = .25; p.grounded = false; p.buffer = 0; p.jumpCut = false; game.events.push('swim'); }
-    else if (!underwater && p.buffer > 0 && p.coyote > 0) { p.vy = p.cat ? -980 : p.mounted ? -730 : -660; p.buffer = 0; p.coyote = 0; p.grounded = false; p.jumpCut = true; game.events.push('jump'); }
+    else if (!underwater && p.buffer > 0 && p.coyote > 0) { p.vy = p.cat ? -980 : p.mounted ? -730 : -660; p.buffer = 0; p.coyote = 0; p.grounded = false; p.jumpCut = true; game.events.push(activePinball(p) ? 'pinballlaunch' : 'jump'); }
     if (!underwater && p.jumpCut && !input.jump && p.vy < -260) p.vy += 2200 * dt;
     if (underwater || p.grounded || p.vy < 0) { p.parachute = false; p.fallDistance = 0; }
     p.vy = Math.min(underwater ? 150 : p.parachute ? PARACHUTE_SPEED : 900, p.vy + (underwater ? 500 : game.theme === 'moon' ? 300 : 1800) * dt);
@@ -1155,10 +1285,23 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
     const climbing=!p.mounted&&structureIs(climbTile,'beanstalk');
     if (climbing) { p.vy = input.jump ? -structureSetting(climbTile,'climbSpeed',160) : input.mount ? structureSetting(climbTile,'climbSpeed',160) : 0; p.parachute = false; p.jumpCut = false; }
   }
-  const previousY = p.y, previousBottom = p.y + p.h;
-  if (!wonderMoved && !vineMoved) move(game, p, dt, true);
+  const previousX = p.x, previousY = p.y, previousBottom = p.y + p.h;
+  const normalVelocity = p.vx;
+  const dashVelocity = !wonderMoved && !vineMoved ? stepMotionPower(p, dt) : 0;
+  p.vx += dashVelocity;
+  if (!wonderMoved && !vineMoved) {
+    const { vx, vy, grounded } = p;
+    const hit = move(game, p, dt, true);
+    if (activePinball(p) && (hit.wall && Math.abs(vx) > 90 || hit.ceiling && vy < -130)) game.events.push('pinballbump');
+    if (!underwater && !activePinball(p) && hit.landed && !grounded && vy > 90) game.events.push('land');
+  }
+  if (dashVelocity && p.vx !== 0) p.vx = normalVelocity;
   if (!vineMoved) seaCurrent(game,p,dt,move);
-  if (isWaterTheme(game.theme) || p.grounded || p.vy <= 0) { p.parachute = false; p.fallDistance = 0; }
+  const traveled = Math.abs(p.x - previousX);
+  if (activePinball(p) && traveled <= RUN_SPEED * dt * 2) p.pinballAngle = ((p.pinballAngle || 0) + (p.x - previousX) / (p.w / 2)) % (Math.PI * 2);
+  if (p.grounded && traveled > .001 && traveled <= RUN_SPEED * dt * 2) p.moveDistance = ((p.moveDistance || 0) + traveled) % 4800;
+  if (traveled <= .001) p.sprinting = false;
+  if (!settings2D.parachute || isWaterTheme(game.theme) || p.grounded || p.vy <= 0) { p.parachute = false; p.fallDistance = 0; }
   else {
     p.fallDistance = (p.fallDistance || 0) + Math.max(0, p.y - previousY);
     if (p.fallDistance > PARACHUTE_DROP) {
@@ -1192,8 +1335,14 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
   for (const enemy of game.enemies) {
     if (!enemy.alive) continue;
     if (advanceWorld && enemy.kind !== 'centipede') updateEnemy(game, enemy, dt);
-    if (advanceWorld && !['geyser','seaweed','moray','whale'].includes(enemy.kind)) seaCurrent(game,enemy,dt,move);
+    if (advanceWorld && !['geyser','seaweed','moray','whale','ghost'].includes(enemy.kind)) seaCurrent(game,enemy,dt,move);
     if (game.state !== 'playing' || !enemy.alive || enemy.bubbled) continue;
+    if (p.riftTime > 0 && enemy.kind !== 'wonder' && enemy.kind !== 'crusher' && overlap(p, enemy) && (enemy.riftDashUntil || 0) <= game.time) {
+      enemy.riftDashUntil = game.time + .5;
+      hitEnemy(game, enemy, 'rift');
+      if (!enemy.alive) game.events.push('riftHit');
+      if (!enemy.alive) continue;
+    }
     if (enemy.kind === 'wonder') {
       meetWonderFoe(game,enemy);
       wonderFoeContact(game,enemy,previousBottom,hurt);
@@ -1212,7 +1361,7 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
       if (!['look', 'angry'].includes(enemy.phase)) { enemy.phase = 'look'; enemy.phaseTime = 0; }
       continue;
     }
-    if (rainbowFartHits(p, enemy)) { enemy.alive = false; game.events.push('stomp'); continue; }
+    if (rainbowFartHits(p, enemy)) { enemy.alive = false; game.events.push(enemyImpactCue(enemy, 'stomp')); continue; }
     if (enemy.kind === 'crusher') {
       const swept = { ...enemy, y: Math.min(enemy.previousY ?? enemy.y, enemy.y), h: enemy.h + Math.abs(enemy.y - (enemy.previousY ?? enemy.y)) };
       if (overlap(p, swept)) {
@@ -1223,10 +1372,14 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
     }
     if (enemy.kind === 'beetle' && enemy.phase === 'folded' && p.star <= 0 && p.rainbow <= 0) continue;
     if (overlap(p, enemy)) {
-      if (p.star > 0 || p.rainbow > 0) { enemy.alive = false; game.events.push('stomp'); }
+      if (p.star > 0 || p.rainbow > 0) { enemy.alive = false; game.events.push(enemyImpactCue(enemy, 'stomp')); }
       else if (p.vy > 0 && previousBottom <= enemy.y + 10) stompEnemy(game, enemy);
       else if (enemy.kind === 'turtle' && enemy.phase === 'shell' && !enemy.vx && !enemy.frozen) { enemy.vx = (p.x < enemy.x ? 1 : -1) * 240; enemy.safe = .2; }
-      else if (!enemy.frozen && !(enemy.kind === 'skeleton' && enemy.phase === 'fallen') && !enemy.safe && enemyProfile(enemy)?.combat.contactDamage!==false) hurt(game,enemyProfile(enemy)?.combat.lethalContact);
+      else if (!enemy.frozen && !(enemy.kind === 'skeleton' && enemy.phase === 'fallen') && !enemy.safe && enemyProfile(enemy)?.combat.contactDamage!==false) {
+        const before = game.events.length;
+        hurt(game, enemyProfile(enemy)?.combat.lethalContact);
+        if (enemy.catalogId === 'bosses/castle-king' && game.events.length > before) game.events.push('knightattack');
+      }
     }
     if (enemy.alive && !enemy.frozen && enemy.kind === 'frog' && enemyProfile(enemy)?.combat.contactDamage && enemy.tongueLength > 0 && overlap(p, frogTongue(enemy))) hurt(game);
   }
@@ -1236,8 +1389,8 @@ export function stepGame(game, input, dt = 1 / 120, advanceWorld = true) {
     if(hazard.kind==='wonder'&&hazard.effect==='slow')p.wonderSlow=.6;
     else { const combat=enemyProfile(hazard)?.combat; if(combat?.contactDamage!==false)hurt(game,combat?.lethalContact ?? hazard.kind==='ant'); }
   }
-  if (input.fire && waterRide && p.mounted.kind === 'seahorse' && p.fireCooldown <= 0 && game.state === 'playing') blowSeaEnemies(game,p);
-  if (input.fire && (p.fire || p.ice || p.bubblegun) && p.fireCooldown <= 0 && game.fireballs.length < (game.players ? 10 : 5) && game.state === 'playing') {
+  if (input.fire && waterRide && p.mounted.kind === 'seahorse' && p.fireCooldown <= 0 && game.state === 'playing' && spendPower(p)) blowSeaEnemies(game,p);
+  if (input.fire && (p.fire || p.ice || p.bubblegun) && p.fireCooldown <= 0 && game.fireballs.length < (game.players ? 10 : 5) && game.state === 'playing' && spendPower(p)) {
     const size = p.bubblegun ? 16 : 8;
     game.fireballs.push({ kind: p.bubblegun ? 'bubble' : p.ice ? 'ice' : 'fire', x: p.facing > 0 ? p.x + p.w + 1 : p.x - size - 1, y: p.y + (p.bubblegun ? 10 : 12), w: size, h: size, vx: p.facing * (p.bubblegun ? 280 : 350), vy: p.bubblegun ? -15 : -80, life: p.bubblegun ? 1.6 : 3, alive: true });
     p.fireCooldown = p.bubblegun ? .35 : .3; game.events.push(p.bubblegun ? 'bubbleshoot' : 'shoot');
@@ -1268,14 +1421,17 @@ export function chainBalls(game) {
 }
 export function randomLevel(width = 72, height = ROWS, theme = 'grass', random = Math.random) {
   const level = blankLevel(width, height); level.theme = theme; level.name = 'Verrassingsavontuur';
-  // Keep the floor and three rows above it clear: a complete walkable route.
+  const haunted = theme === 'haunted';
+  if (haunted) level.tiles[height - 7][6] = 104;
+  // Keep the floor walkable. Put haunted encounters above the ground route.
+  let platform = 0;
   for (let x = 7; x < width - 6; x += 5 + Math.floor(random() * 4)) {
-    const y = height - 6 - Math.floor(random() * 3);
-    for (let dx = 0; dx < 3; dx++) level.tiles[y][x + dx] = random() < .45 ? 75 : 12;
-    level.tiles[y - 1][x + 1] = 4;
+    const y = haunted ? height - 5 : height - 6 - Math.floor(random() * 3);
+    for (let dx = 0; dx < 3; dx++) level.tiles[y][x + dx] = !haunted && random() < .45 ? 75 : 12;
+    level.tiles[y - 1][x + 1] = haunted ? (platform++ % 2 ? 104 : 105) : 4;
     level.tiles[height - 3][x] = 4;
-    if (random() < .5) level.tiles[height - 6][x] = 76;
+    if (!haunted && random() < .5) level.tiles[height - 6][x] = 76;
   }
-  level.tiles[height - 3][4] = isWaterTheme(theme) ? 89 : 74;
+  if (!haunted) level.tiles[height - 3][4] = isWaterTheme(theme) ? 89 : 74;
   return seedTerrainLevel(level, random);
 }

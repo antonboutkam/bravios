@@ -53,8 +53,8 @@ export function createMechanisms(level) {
   return state;
 }
 export function mechanismBodies(game) {
-  if (!game.movingWalls?.length && !game.belts?.length && !game.donuts?.length) return [];
-  return [...(game.movingWalls||[]).filter(w=>structureProfile(w.tileId||w.catalogId||46)?.collision.solid),...(structureProfile('belt')?.collision.solid?(game.belts||[]).flatMap(b=>b.platforms):[]),...(game.donuts||[]).filter(d=>structureProfile(d.tileId||'donut')?.collision.solid&&(d.phase==='idle'||d.phase==='armed'))];
+  if (!game.movingWalls?.length && !game.belts?.length && !game.donuts?.length) return game.extraPlatforms || [];
+  return [...(game.movingWalls||[]).filter(w=>structureProfile(w.tileId||w.catalogId||46)?.collision.solid),...(structureProfile('belt')?.collision.solid?(game.belts||[]).flatMap(b=>b.platforms):[]),...(game.donuts||[]).filter(d=>structureProfile(d.tileId||'donut')?.collision.solid&&(d.phase==='idle'||d.phase==='armed')), ...(game.extraPlatforms || [])];
 }
 export function stepMechanisms(game, dt) {
   game.mechanismTime = (game.mechanismTime || 0) + dt;

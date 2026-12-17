@@ -1,4 +1,4 @@
-import { validateLevel } from './engine.mjs?v=44';
+import { validateLevel } from './engine.mjs?v=47';
 
 export function normalizeLibrary(entries) {
   if (!Array.isArray(entries)) return [];

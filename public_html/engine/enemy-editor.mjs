@@ -1,5 +1,5 @@
 import { EDITABLE_OBJECT_IDS, ENEMY_OPTIONS, DEFAULT_ENEMY_DESIGN, canGiveFlight, validateEnemyDesign } from './enemy-design.mjs?v=5';
-import { drawTile } from './art.mjs?v=61';
+import { drawTile } from './art.mjs?v=haunted-1';
 export function setupEnemyEditor({ onSave, onError }) {
   const dialog = document.querySelector('#enemy-editor-dialog');
   const form = dialog.querySelector('form'), previewCanvas = dialog.querySelector('.enemy-preview canvas');

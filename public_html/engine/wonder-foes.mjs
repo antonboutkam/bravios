@@ -64,7 +64,7 @@ function finishWonderFoe(game,enemy) {
     game.wonderland.reward=info.reward_ability;
     game.hazards=game.hazards.filter(h=>h.wonderOwner!==enemy.field);
   }
-  game.events.push('stomp');
+  game.events.push(enemy.wonderType === 0 ? 'slimedefeat' : 'stomp');
 }
 export function hitWonderFoe(game,enemy,kind='fire') {
   if(!enemy.alive||enemy.hitCooldown>0)return false;
@@ -73,7 +73,7 @@ export function hitWonderFoe(game,enemy,kind='fire') {
   if(kind==='ice'&&!combat.freezeable || kind==='bubble'&&!combat.bubbleable || kind==='fire'&&combat.fireResponse==='ignore' || kind==='stomp'&&stompResponse(enemy)==='hurt')return false;
   enemy.hp--;enemy.hitCooldown=combat.hitCooldown;
   if(enemy.hp<=0)finishWonderFoe(game,enemy);
-  else if(enemy.boss){enemy.phase='rest';enemy.phaseTime=0;enemy.puzzleProgress=0;enemy.puzzleTime=0;game.events.push('coin');}
+  else if(enemy.boss){enemy.phase='rest';enemy.phaseTime=0;enemy.puzzleProgress=0;enemy.puzzleTime=0;game.events.push(enemy.wonderType === 0 ? 'slimehit' : 'coin');}
   return true;
 }
 function openWonderFoe(enemy) {enemy.phase='exposed';enemy.phaseTime=0;enemy.vx=0;}
@@ -92,6 +92,7 @@ function wonderAttack(game,enemy) {
     const remix=(enemy.maxHp-enemy.hp)%7;
     add(target,18*32-(remix===4?76:10),remix===4?26:64,remix===4?76:10,0,0,1.2,remix===1||remix===2?'slow':'hurt');
   }
+  if (type === 0) game.events.push('slimeattack');
 }
 export function stepWonderFoe(game,enemy,dt,moveBody) {
   enemy.hitCooldown=Math.max(0,enemy.hitCooldown-dt);enemy.safe=Math.max(0,enemy.safe-dt);
@@ -104,7 +105,10 @@ export function stepWonderFoe(game,enemy,dt,moveBody) {
     enemy.phaseTime+=dt;const type=enemy.wonderType;
     const movement=enemyProfile(enemy).movement;
     enemy.vx=enemy.facing*movement.speed;
-    if((type===0||type===2)&&enemy.grounded&&enemy.phaseTime>enemySetting(enemy,'jumpInterval',1.8)){enemy.vy=-enemySetting(enemy,'jumpSpeed',210);enemy.phaseTime=0;}
+    if((type===0||type===2)&&enemy.grounded&&enemy.phaseTime>enemySetting(enemy,'jumpInterval',1.8)){
+      enemy.vy=-enemySetting(enemy,'jumpSpeed',210);enemy.phaseTime=0;
+      if (type === 0 && nearby) game.events.push('slimeattack');
+    }
     enemy.vy=Math.min(650,enemy.vy+1200*dt);
     if(movement.type==='fly')enemy.vy=(enemy.baseY-10+Math.sin(game.time*movement.frequency+enemy.palette_id)*movement.amplitude-enemy.y)/dt;
     if(movement.type==='stationary')enemy.vx=0;

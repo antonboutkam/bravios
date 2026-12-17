@@ -12,7 +12,7 @@ Volg deze volgorde:
 
 Begin voor JSON en afbeeldingen bij [gameplay](../../public_html/gameplay/README.md). De technische code staat apart in [src](../../public_html/engine/README.md).
 
-Wil je zelf een figuur tekenen? Lees [actiefiguren met losse afbeeldingen](actiefiguren.md).
+Teken je eigen [actiefiguur](actiefiguren.md). Volg daarna [Geef je karakter een superkracht](geef-je-karakter-een-superkracht.md) om het te programmeren.
 
 Gebruik daarna de [uitgebreide spelhandleiding](spelhandleiding.md) als je meer wilt weten over bediening, campagnes en bouwen. [Stekelsprong](stekelsprong.md) heeft ook een eigen uitleg.
 

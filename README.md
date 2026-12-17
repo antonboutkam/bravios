@@ -2,7 +2,7 @@
 
 ![Bravios-logo](public_html/assets/scenery/ui/logo.png)
 
-Bravios is een Nederlandstalige 2D-platformgame met een levelbouwer. Bouw een parcours, verzamel muntjes, ontwijk vijanden en haal de finish. Je kunt ook eigen werelden en personages maken en campagnes en kleine games spelen.
+Bravios is een Nederlandstalige platformgame met een 2D-levelbouwer en 3D-velden met een eigen blokkenbouwer. Bouw een parcours, verzamel muntjes, ontwijk vijanden en haal de finish. Je kunt ook eigen werelden en personages maken en campagnes en kleine games spelen.
 
 Voor eerstejaars studenten mbo niveau 4 Software Development: begin bij de [studentenhandleiding](docs/student/README.md). Daar vind je installatie, starten en een eerste uitleg van de broncode.
 
@@ -45,10 +45,19 @@ Of open een terminal in de projectmap en kies één van deze commando’s:
 | PHP 8.1+ | `php server/server.php` |
 | Node.js 18+ | `node server/server.js` of `npm start` |
 
-Eén van deze omgevingen is voldoende. Extra pakketten installeren is niet nodig. Open **http://localhost:8080** en stop met Ctrl+C. Samenspel vereist de PHP-server. Zie de [installatie-instructies](docs/student/installatie/README.md) en de [startinstructies](docs/student/starten.md) voor hulp.
+Eén van deze omgevingen is voldoende. Extra pakketten installeren is niet nodig. Open **http://localhost:8080** en stop met Ctrl+C. Samenspel vereist de PHP-server. Eigen velden en werelden worden automatisch in **Mijn velden** en **Mijn werelden** bijgewerkt. PHP en Node bewaren ook een serverkopie; Python en de offline versie bewaren alleen in de browser. Zie de [installatie-instructies](docs/student/installatie/README.md) en de [startinstructies](docs/student/starten.md) voor hulp.
+
+## Taartgooien in 3D
+
+Kies **Kleine games → Taartgooien · 3D**. Speel tegen de computer of met twee spelers op één scherm. Haal taarten bij je bakkerskar, gooi en wijk uit. Eerst zeven raak wint. [Bediening en spelregels](public_html/engine/games/cake-throw/README.md).
+
+## 3D proberen
+
+Kies op het startscherm **Speel 3D-voorbeeld**, of maak een kopie via **Bouw een wereld → Voorbeeldwereld met 3D**. Kies **Spelen** om de zwevende tuinen te bezoeken of **Veld inrichten** om in 3D te bouwen. Een wereld met een 3D-veld is alleen speelbaar met personages met een 3D-model; de eerste modellen zijn Boaz en Ravi. [Uitleg en modelbestanden](docs/other/architecture/platformer3d.md).
 
 ## Documentatie
 
+- [Stijlgids van Bravios](docs/stijl/README.md) met veldvoorbeelden, personages, monsters, bouwonderdelen en beeldprompts.
 - [Structuren aanpassen](public_html/gameplay/STRUCTURES.md): bouwblokken, buizen, mechanismen en hun JSON/PNG-bestanden.
 - [Vijanden en bazen aanpassen](public_html/gameplay/enemies/README.md): eigenschappen in JSON en animaties in PNG.
 - [Studentenhandleiding](docs/student/README.md): installatie, starten, broncode en werking.

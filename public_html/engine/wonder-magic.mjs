@@ -1,11 +1,12 @@
 import {structureProfile,structureSetting} from './structures/runtime.mjs';
 import {drawStructureSprite} from './structures/sprites.mjs';
+import { isPinball } from './pinball.mjs';
 import { drawDepthBackground } from './depth-backgrounds.mjs?v=9';
 // Runtime-only campaign objects: regular levels and the builder keep their own rules.
 const wonderOverlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 export function wonderBodies(game){return (game.wonderland?.objects||[]).filter(o=>structureProfile('wonder-'+o.kind)?.collision.solid&&(o.kind!=='fading'||o.active)).map(o=>{o.oneWay=structureProfile('wonder-'+o.kind).collision.oneWay;return o;});}
 function wonderResize(game,scale,clear) {
-  const p=game.player,w=22*scale,h=28*scale;
+  const p=game.player,w=(isPinball(p)?24:22)*scale,h=(isPinball(p)?24:28)*scale;
   const body={...p,x:p.x+(p.w-w)/2,y:p.y+p.h-h,w,h};
   if(!clear(game,body))return false;
   Object.assign(p,body);game.wonderland.scale=scale;return true;
@@ -19,6 +20,7 @@ function wonderOpen(game) {
 export function stepWonderMagic(game,input,dt,clear) {
   const m=game.wonderland;if(!m)return input;
   const p=game.player;
+  const previousGravity=m.gravity;
   // Enter every boss arena with normal gravity and controls, including the wall-crystal route.
   if(m.bossType!=null&&!m.arenaEntered&&p.x>=156*32){
     m.arenaEntered=true;m.reverse=0;m.gravity='down';m.gravityTime=0;
@@ -59,8 +61,9 @@ export function stepWonderMagic(game,input,dt,clear) {
       if(o.kind===expected){m.sequence++;o.used=true;if(m.sequence===3)wonderOpen(game);}
       else {m.sequence=0;for(const b of m.objects)if(['red','yellow','blue'].includes(b.kind))b.used=false;}
     }
-    game.events.push('coin');
+    game.events.push(['red','yellow','blue','color'].includes(o.kind) ? 'gem' : 'coin');
   }
+  if (m.gravity !== previousGravity) game.events.push(m.gravity === 'down' ? 'gravityreset' : 'reverse');
   return m.reverse>0?{...input,left:input.right,right:input.left}:input;
 }
 export function moveWonderGravity(game,input,dt,moveBody) {

@@ -1,6 +1,6 @@
 # Vijanden en bazen
 
-Alle 48 bestaande vijandprofielen staan naast `characters` onder `public_html/gameplay/enemies`: 38 gewone vijanden en varianten in `game/`, en 10 bazen in `bosses/`. Onderwaterwezens, kettinghoofden en rode mieren zijn inbegrepen. Rijdieren en vriendelijke helpers blijven aparte spelobjecten.
+De vijandprofielen staan naast `characters` onder `public_html/gameplay/enemies`. Gewone vijanden en varianten staan in `game/`. Bazen staan in `bosses/`. Rijdieren en vriendelijke helpers blijven aparte spelobjecten.
 
 ```text
 enemies/
@@ -58,6 +58,8 @@ De `stompResponse` moet bij het gewenste gedrag passen: een schildpad gebruikt `
 
 `kind` kiest de controller; JSON is geen uitvoerbare code. Nieuwe mogelijkheden of baas-puzzels vragen een nieuwe of aangepaste controller. De speciale botsingsvormen van onderwaterwezens en kettingvallen blijven bij hun controller horen. Kettinghoofden en mieren zijn gevaren: hun contactschade, beweging en timing zijn instelbaar, maar ze krijgen daarmee geen ijs-, bel- of levenspuntmechanisme. `wonder`-projectielen en `boss`-fasetijden horen alleen bij Wonderland. Een nieuw gewoon profiel met een vrij nummer in `tileIds` verschijnt automatisch in het vijandenpalet. Gebruik uitsluitend een nog vrij nummer (1–255); bestaande bouwblokken en beloningen mogen niet worden overschreven. Een profiel met een lege `tileIds`-lijst krijgt geen paletknop.
 
+De profielen [Spookje](game/ghost/enemy.json) en [Skelet](game/haunted-skeleton/enemy.json) staan onder **Spookhuis** in het bouwpalet. Met `settings.triggerRange` stel je hun bereik in spelpixels in. De PNG voor `chase` toont de achtervolging. Het spookje gebruikt `watched` zodra een speler binnen bereik zijn kant op kijkt.
+
 ## PNG's en animaties
 
 Elke animatie onder `animations` bevat:
@@ -102,3 +104,7 @@ Gebruik voor een nieuw bouwobject een **vrij geheel tegelnummer van 102 tot en m
 JSON gebruikt dubbele aanhalingstekens, `true`/`false` zonder aanhalingstekens en komma’s tussen velden. Plaats geen commentaar, geen komma na het laatste veld en geen `...` in het echte bestand. Begin met een volledige kopie van een geldig profiel en wijzig telkens één eigenschap. Een voorbeeldfragment uit een README vervangt alleen de genoemde velden; het is geen volledig configuratiebestand.
 
 Controleer zowel `npm run enemies:prepare` als `npm run structures:prepare` bij een nieuw tegelnummer. De tweede controle detecteert ook een nummer dat al door een structuur wordt gebruikt. Een goede eerste opdracht is: kopieer `game/walker`, geef de kopie een eigen ID en vrij nummer, vervang de afbeeldingen en verander daarna één bewegingsinstelling. Gebruik geen Wonderland-baas als eerste sjabloon voor een gewone vijand.
+
+## Vijanden in 3D
+
+De wandelvijand (`game/walker/`) heeft een echt model in `3d/model.glb` en vijf aanzichten in `3d/previews/`. De 3D-bouwer toont alleen vijanden met een geregistreerd model en ondersteund 3D-gedrag. Een 2D-sprite of alleen een nieuwe map is niet voldoende. [Uitleg en uitbreidingsafspraken](../../../docs/other/architecture/platformer3d.md).

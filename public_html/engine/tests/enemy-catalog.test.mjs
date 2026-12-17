@@ -20,5 +20,5 @@ test('Wonderland-health en fase-intervallen komen uit het baasbestand',()=>withC
 test('samenspel bewaart de catalogus-ID en aangepaste levenspunten',()=>{const level=blankLevel(60);level.tiles[13][20]=27;const g=createCoopGame(level),copy=unpackCoopGame(packCoopGame(g));assert.equal(copy.enemies[0].catalogId,'game/spiky');assert.equal(copy.enemies[0].hp,3);});
 test('PNG-staten volgen schild, robotlading, nacht en zwak moment',()=>{
  for(const [enemy,suffix]of [[{kind:'turtle',tileId:22,phase:'shell'},'shell.png'],[{kind:'robot',tileId:17,phase:'charge',phaseTime:2.5},'charge-5.png'],[{kind:'wonder',wonderType:0,boss:true,phase:'exposed'},'exposed.png']])assert.ok(enemyAnimation(enemy).image.endsWith(suffix));
- assert.ok(enemyAnimation({kind:'crab'},true).image.endsWith('idle-night.png'));assert.ok(enemyAssets().length>100);assert.equal(ENEMY_CATALOG.length,48);
+ assert.ok(enemyAnimation({kind:'crab'},true).image.endsWith('idle-night.png'));assert.ok(enemyAssets().length>100);assert.equal(ENEMY_CATALOG.length,50);
 });

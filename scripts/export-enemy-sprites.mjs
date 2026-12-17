@@ -20,6 +20,8 @@ try {
    const {drawEnemyBody}=await import('/engine/art.mjs');
    const result={};
    let states=['idle','walk'];
+   if(c.kind==='ghost')states=['idle','watched','chase'];
+   if(c.kind==='haunted-skeleton')states=['idle','chase'];
    if(c.kind==='wonder')states=c.group==='bosses'?['idle','warning','attack','puzzle','exposed','rest','defeated','clone']:['palette-0','palette-1','palette-2','defeated'];
    if(c.kind==='robot')states.push(...Array.from({length:11},(_,i)=>`charge-${i}`),'jump');
    if(c.kind==='frog')states.push('tongue','crawl');

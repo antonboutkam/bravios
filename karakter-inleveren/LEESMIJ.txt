@@ -1,0 +1,28 @@
+Je Bravios-karakter inleveren
+
+1. Sla je karakter op. Gebruik de Bravios-map waarin je het gemaakt hebt.
+2. Open na het bijwerken van je Bravios-map de map karakter-inleveren.
+3. Dubbelklik op inleveren.bat (Windows) of mac/inleveren.command (Mac).
+   Vraagt het script om een map? Kopieer het volledige pad naar je bestaande
+   Bravios-map uit Verkenner of Finder en plak het in het venster.
+4. Volg de installatie- en aanmeldvragen. Gebruik het GitHub-account
+   waaraan je SSH-sleutel is gekoppeld. Soms is een beheerderswachtwoord
+   nodig om Node.js of GitHub CLI te installeren.
+5. Controleer op de geopende GitHub-pagina de bestanden en klik op
+   Create pull request. Zet de naam van je karakter in de titel en bevestig.
+   Je kunt de URL uit het venster ook zelf openen.
+
+Het script neemt alle lokale wijzigingen en nieuwe bestanden mee die Git
+niet negeert. Bestaande commits op je huidige branch gaan ook mee.
+Je inleverbranch heet inleveren/karakter. Je fork heet origin en de
+repository van de docent heet upstream.
+
+Bij een conflict toont het script welke bestanden je moet bekijken.
+Open die bestanden met je docent, bewaar de juiste wijzigingen en voer
+git add uit voor elk opgelost bestand. Start daarna het script opnieuw.
+Ook na een mislukte push kun je het opnieuw starten. Wijzigingen die je
+later op dezelfde branch pusht, komen in hetzelfde openstaande pull request.
+
+Mac: als dubbelklikken door ontbrekende uitvoerrechten mislukt, open
+Terminal, typ bash gevolgd door een spatie, sleep inleveren.command
+naar het venster en druk op Enter.

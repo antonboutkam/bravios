@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// A two-player relay: the host browser runs the game, PHP exchanges inputs and snapshots.
+// The host browser runs the game. PHP exchanges inputs and snapshots.
+require_once __DIR__ . '/games/get-him/room.php';
 function roomCharacterIds(?string $root = null): array {
     $characters = [];
     foreach (glob(($root ?? __DIR__ . '/../gameplay/characters') . '/*/character.json') ?: [] as $filename) {
@@ -20,7 +21,7 @@ function roomFail(int $status, string $message): never {
 }
 function roomLevel(mixed $level): array {
     if (!is_array($level) || ($level['version'] ?? null) !== 1 || !is_int($level['width'] ?? null)
-        || $level['width'] < 20 || $level['width'] > 360 || !in_array($level['theme'] ?? '', ['grass', 'sunset', 'night', 'castle', 'winter', 'underwater', 'underwater-night', 'moon'], true)
+        || $level['width'] < 20 || $level['width'] > 360 || !in_array($level['theme'] ?? '', ['grass', 'sunset', 'night', 'castle', 'haunted', 'winter', 'underwater', 'underwater-night', 'moon'], true)
         || !is_string($level['name'] ?? null) || strlen($level['name']) > 192 || trim($level['name']) === '') roomFail(400, 'Ongeldig level.');
     if (isset($level['background']) && !in_array($level['background'], ['teapots', 'candy', 'space', 'jellyfish'], true)) roomFail(400, 'Onbekende achtergrond.');
     $height = $level['height'] ?? 16;
@@ -32,7 +33,7 @@ function roomLevel(mixed $level): array {
     foreach ($level['tiles'] as $y => $row) {
         if (!is_array($row) || count($row) !== $level['width']) roomFail(400, 'Ongeldig bouwveld.');
         foreach ($row as $x => $tile) {
-            if (!is_int($tile) || $tile < 0 || ($tile > 77 && !in_array($tile, [80,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101], true)) || $tile === 13 || $tile === 48) roomFail(400, 'Ongeldig onderdeel.');
+            if (!is_int($tile) || $tile < 0 || ($tile > 77 && !in_array($tile, [80,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,104,105], true)) || $tile === 13 || $tile === 48) roomFail(400, 'Ongeldig onderdeel.');
             if (in_array($tile, [46, 47], true) && ($x + 1 >= $level['width'] || $y + 1 >= $height)) roomFail(400, 'Beweegblok buiten het veld.');
             $start += (int) ($tile === 10); $finish += (int) ($tile === 11);
         }
@@ -68,7 +69,7 @@ function roomEnemyDesigns(mixed $entries, array $tiles): array {
     $seen = []; $result = [];
     foreach ($entries as $entry) {
         if (!is_array($entry) || !is_int($entry['x'] ?? null) || !is_int($entry['y'] ?? null) || !is_int($entry['tileId'] ?? null)
-            || !in_array($entry['tileId'], [6,14,15,17,18,19,20,21,22,23,24,25,27,28,29,30,61,70,71,72,73,77,82,83,84,85,86,87,88,91,92,93,94,95,96,97,98], true)
+            || !in_array($entry['tileId'], [6,14,15,17,18,19,20,21,22,23,24,25,27,28,29,30,61,70,71,72,73,77,82,83,84,85,86,87,88,91,92,93,94,95,96,97,98,104,105], true)
             || ($tiles[$entry['y']][$entry['x']] ?? null) !== $entry['tileId']) roomFail(400, 'Ontwerp zonder bijbehorende vijand.');
         $key = $entry['x'] . ',' . $entry['y'];
         if (isset($seen[$key])) roomFail(400, 'Dubbel vijandontwerp.');
@@ -85,7 +86,7 @@ function roomEnemyDesigns(mixed $entries, array $tiles): array {
             if (!is_int($design['length']) || $design['length'] < 2 || $design['length'] > 10) roomFail(400, 'Ongeldige lengte.');
         }
         $design['fly'] = $entry['design']['fly'] ?? false;
-        if (!is_bool($design['fly']) || ($design['fly'] && ($design['wings'] === 'none' || in_array($entry['tileId'], [14,15,19,23,24,30,61,70,71,72,73,77,82,83,84,85,86,87,88,91,92,93,94,95,96,97,98], true)))) roomFail(400, 'Ongeldig vlieggedrag.');
+        if (!is_bool($design['fly']) || ($design['fly'] && ($design['wings'] === 'none' || in_array($entry['tileId'], [14,15,19,23,24,30,61,70,71,72,73,77,82,83,84,85,86,87,88,91,92,93,94,95,96,97,98,104,105], true)))) roomFail(400, 'Ongeldig vlieggedrag.');
         $result[] = ['x' => $entry['x'], 'y' => $entry['y'], 'tileId' => $entry['tileId'], 'design' => $design];
     }
     return $result;
@@ -116,14 +117,14 @@ function roomAppearance(mixed $appearance): ?array {
 }
 function roomInput(mixed $input): array {
     $input = is_array($input) ? $input : []; $result = ['appearance' => roomAppearance($input['appearance'] ?? null)];
-    foreach (['left', 'right', 'jump', 'fire', 'mount', 'pipe'] as $key) $result[$key] = ($input[$key] ?? false) === true;
-    foreach (['jump', 'fire', 'mount', 'pipe'] as $key) {
+    foreach (['left', 'right', 'jump', 'run', 'fire', 'mount', 'pipe', 'special'] as $key) $result[$key] = ($input[$key] ?? false) === true;
+    foreach (['jump', 'fire', 'mount', 'pipe', 'special'] as $key) {
         $value = $input['taps'][$key] ?? 0;
         $result['taps'][$key] = is_int($value) && $value >= 0 && $value <= 100000000 ? $value : 0;
     }
     return $result;
 }
-function roomSnapshot(mixed $snapshot, int $width, int $height = 16): array {
+function roomSnapshot(mixed $snapshot, int $width, int $height = 16, int $playerCount = 2): array {
     if (is_array($snapshot) && isset($snapshot['caveState']['active'])) {
         $outside = $snapshot['caveState']['outside'] ?? null;
         $scene = $snapshot['sceneLevel'] ?? null;
@@ -132,21 +133,55 @@ function roomSnapshot(mixed $snapshot, int $width, int $height = 16): array {
     }
 
     if (!is_array($snapshot) || ($snapshot['width'] ?? 0) !== $width || !in_array($snapshot['state'] ?? '', ['waiting', 'playing', 'paused', 'won'], true)
-        || !is_array($snapshot['players'] ?? null) || count($snapshot['players']) !== 2
+        || !is_array($snapshot['players'] ?? null) || !array_is_list($snapshot['players']) || count($snapshot['players']) !== $playerCount
         || !is_array($snapshot['tiles'] ?? null) || count($snapshot['tiles']) !== $height) roomFail(400, 'Ongeldige spelstand.');
+    $characters = roomCharacterIds();
     foreach ($snapshot['players'] as &$p) {
-        if (!is_array($p) || !is_numeric($p['x'] ?? null) || !is_numeric($p['y'] ?? null) || !in_array($p['character'] ?? '', roomCharacterIds(), true)) roomFail(400, 'Ongeldige speler.');
+        if (!is_array($p) || !is_numeric($p['x'] ?? null) || !is_numeric($p['y'] ?? null) || !in_array($p['character'] ?? '', $characters, true)) roomFail(400, 'Ongeldige speler.');
+        if (array_key_exists('callbackState', $p)) roomCallbackState($p['callbackState'], $p['character']);
+        if (array_key_exists('sprinting', $p) && !is_bool($p['sprinting'])) roomFail(400, 'Ongeldige sprintstand.');
+        if (array_key_exists('moveDistance', $p) && (!is_numeric($p['moveDistance']) || !is_finite((float)$p['moveDistance']) || $p['moveDistance'] < 0 || $p['moveDistance'] >= 4800)) roomFail(400, 'Ongeldige animatieafstand.');
+        if (array_key_exists('pinballAngle', $p) && (!is_numeric($p['pinballAngle']) || !is_finite((float)$p['pinballAngle']) || abs((float)$p['pinballAngle']) > 2 * M_PI)) roomFail(400, 'Ongeldige balrotatie.');
+        if (array_intersect(['health', 'maxHealth', 'power', 'maxPower'], array_keys($p))) {
+            if (!is_int($p['maxHealth'] ?? null) || !is_int($p['maxPower'] ?? null)
+                || $p['maxHealth'] < 2 || $p['maxPower'] < 2 || $p['maxHealth'] + $p['maxPower'] !== 10
+                || !is_int($p['health'] ?? null) || $p['health'] < 0 || $p['health'] > $p['maxHealth']
+                || (!is_int($p['power'] ?? null) && !is_float($p['power'] ?? null)) || !is_finite((float)$p['power']) || $p['power'] < 0 || $p['power'] > $p['maxPower']) roomFail(400, 'Ongeldige levens- of schietbalk.');
+        }
         if (array_key_exists('appearance', $p)) $p['appearance'] = roomAppearance($p['appearance']);
     }
     unset($p);
+    if (array_key_exists('pinballTilt', $snapshot) && (!is_numeric($snapshot['pinballTilt']) || !is_finite((float)$snapshot['pinballTilt']) || abs((float)$snapshot['pinballTilt']) > M_PI * 8 / 180 + 1e-9)) roomFail(400, 'Ongeldige wereldkanteling.');
     foreach (['movingWalls', 'belts', 'vines', 'donuts', 'firebars'] as $key) if (array_key_exists($key, $snapshot) && !is_array($snapshot[$key])) roomFail(400, 'Ongeldige mechanieken.');
     if (array_key_exists('helpers', $snapshot) && !is_array($snapshot['helpers'])) roomFail(400, 'Ongeldige helpers.');
     foreach (['enemies', 'dinos', 'fireballs', 'hazards'] as $key) if (!is_array($snapshot[$key] ?? null)) roomFail(400, 'Ongeldige spelstand.');
     return $snapshot;
 }
+function roomCallbackState(mixed $state, string $character): void {
+    if (!is_array($state) || ($state['character'] ?? null) !== $character) roomFail(400, 'Ongeldige callbackspelstand.');
+    foreach (['spawned', 'won', 'lastSpecial'] as $key) if (!is_bool($state[$key] ?? null)) roomFail(400, 'Ongeldige callbackstatus.');
+    foreach (['bonusPoints' => 1000000, 'specialCooldown' => 8, 'shieldTime' => 3, 'messageTime' => 5] as $key => $max) {
+        if (!is_numeric($state[$key] ?? null) || !is_finite((float)$state[$key]) || $state[$key] < 0 || $state[$key] > $max) roomFail(400, 'Ongeldige callbackwaarde.');
+    }
+    foreach (['message' => 100, 'error' => 240] as $key => $max) {
+        if (!is_string($state[$key] ?? null) || preg_match_all('/./us', $state[$key]) > $max) roomFail(400, 'Ongeldige callbacktekst.');
+    }
+    $events = ['onSpawn', 'onJump', 'onCollectCoin', 'onDamage', 'onSpecial', 'onWin'];
+    if (!is_array($state['disabled'] ?? null) || count($state['disabled']) > 6 || count(array_filter($state['disabled'], fn($event) => !is_string($event) || !in_array($event, $events, true)))) roomFail(400, 'Ongeldige uitgeschakelde callbacks.');
+    if (!is_array($state['data'] ?? null) || count($state['data']) > 32) roomFail(400, 'Ongeldige callbackdata.');
+    foreach ($state['data'] as $key => $value) {
+        if (!is_string($key) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/D', $key) || in_array($key, ['constructor', 'prototype'], true)) roomFail(400, 'Ongeldig callbackveld.');
+        if (is_null($value) || is_bool($value)) continue;
+        if (is_string($value) && preg_match_all('/./us', $value) <= 160) continue;
+        if ((is_int($value) || is_float($value)) && is_finite((float)$value) && abs($value) <= 1000000) continue;
+        roomFail(400, 'Ongeldige callbackdata.');
+    }
+}
 function roomHandle(array $body, string $directory, ?float $clock = null): array {
     $now = $clock ?? microtime(true); $action = $body['action'] ?? '';
     if (!in_array($action, ['create', 'join', 'sync', 'leave'], true)) roomFail(400, 'Onbekende kameractie.');
+    $mode = $body['mode'] ?? null;
+    if ($mode !== null && $mode !== 'get-him') roomFail(400, 'Onbekend speltype.');
     if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) roomFail(503, 'Kamers kunnen nu niet worden bewaard.');
     if ($action === 'create') {
         $level = roomLevel($body['level'] ?? null);
@@ -164,8 +199,14 @@ function roomHandle(array $body, string $directory, ?float $clock = null): array
         $host = bin2hex(random_bytes(24));
         $room = ['code' => $code, 'level' => $level, 'character' => $character, 'host' => $host, 'guest' => null,
             'hostSeen' => $now, 'guestSeen' => 0, 'inputSeen' => 0, 'input' => roomInput([]), 'snapshot' => null, 'frame' => 0, 'closed' => false];
+        if ($mode === 'get-him') {
+            $room['race'] = ['deadline' => $now + 60, 'started' => false, 'members' => [
+                $host => getHimMember($character, $body['appearance'] ?? null, $now)
+            ]];
+        }
         flock($file, LOCK_EX); fwrite($file, json_encode($room, JSON_THROW_ON_ERROR)); fflush($file); flock($file, LOCK_UN); fclose($file);
-        return ['code' => $code, 'token' => $host, 'role' => 'host'];
+        $result = ['code' => $code, 'token' => $host, 'role' => 'host'];
+        return isset($room['race']) ? $result + getHimRoomStatus($room, $host, $now) : $result;
     }
     $code = strtoupper(trim((string) ($body['code'] ?? '')));
     if (!preg_match('/^[A-HJ-NP-Z2-9]{6}$/D', $code)) roomFail(400, 'Vul de kamer-code van 6 tekens in.');
@@ -174,8 +215,12 @@ function roomHandle(array $body, string $directory, ?float $clock = null): array
     if (!flock($file, LOCK_EX)) { fclose($file); roomFail(503, 'De kamer is even bezet.'); }
     try {
         $room = json_decode(stream_get_contents($file), true, 64, JSON_THROW_ON_ERROR);
-        if ($room['closed'] || $now - $room['hostSeen'] > 20) roomFail(410, 'De kamer is gesloten. Maak een nieuwe kamer.');
-        if ($action === 'join') {
+        $readingRaceResult = isset($room['race']) && ($room['snapshot']['state'] ?? null) === 'won' && $action !== 'join';
+        if (!$readingRaceResult && ($room['closed'] || $now - $room['hostSeen'] > 20)) roomFail(410, 'De kamer is gesloten. Maak een nieuwe kamer.');
+        if (isset($room['race'])) {
+            $result = handleGetHimRoom($room, $body, $now);
+        } elseif ($action === 'join') {
+            if ($mode === 'get-him') roomFail(409, 'Deze code hoort bij een samenspeelkamer. Vul een Get Him-code in.');
             if ($room['guest'] !== null) roomFail(409, 'Deze kamer heeft al twee spelers.');
             $room['guest'] = bin2hex(random_bytes(24)); $room['guestSeen'] = $now;
             $result = ['code' => $code, 'token' => $room['guest'], 'role' => 'guest', 'character' => $room['character'], 'level' => $room['level'], 'snapshot' => $room['snapshot'], 'frame' => $room['frame']];

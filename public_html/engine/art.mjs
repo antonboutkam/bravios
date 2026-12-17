@@ -1,13 +1,21 @@
+import { drawSuperpowers } from './characters/superpowers.mjs';
+import { drawRaviField } from './games/ravis-world/art.mjs';
+import { playerHealthScale } from './player-vitals.mjs';
+import { characterSettings2D } from './characters/shared/settings.mjs?v=health-power-1';
+import { drawStartMarker } from './start-marker.mjs';
+import { isPinball, drawPinball, pinballCamera } from './pinball.mjs';
+import { loadImageAsset } from './image-loader.mjs';
 import { assetURL } from './paths.mjs';
-import { drawStructureSprite, drawStructureTile } from './structures/sprites.mjs';
+import { drawStructureSprite, drawStructureTile } from './structures/sprites.mjs?v=neutral-start-1';
 import { structureProfile, structureSetting, structureIs } from './structures/runtime.mjs';
 import { enemyProfile } from './enemies/runtime.mjs';
 import { drawEnemySprite } from './enemies/sprites.mjs';
-import { hero, CHARACTER_NAMES } from './characters/shared/hero.mjs';
-export { hero, CHARACTER_NAMES, spriteCutout, loadCharacters } from './characters/shared/hero.mjs';
+import { hero, CHARACTER_NAMES } from './characters/shared/hero.mjs?v=walk-run-1';
+export { hero, CHARACTER_NAMES, spriteCutout, loadCharacters } from './characters/shared/hero.mjs?v=walk-run-1';
 import { createFirebars, drawFirebar, firebarReach, FIREBAR_TILE, FIREBAR_REACH } from './firebars.mjs?v=1';
 import { drawMonsterArt } from './monster-art.mjs?v=1';
-import { drawDepthBackground } from './depth-backgrounds.mjs?v=9';
+import { drawDepthBackground } from './depth-backgrounds.mjs?v=10';
+import { drawHauntedEnemy, drawHauntedTile } from './haunted-art.mjs';
 import { createSwingPlatforms, vinePoint } from './swing-platforms.mjs?v=1';
 import { drawWonderFoe, drawWonderArena, drawWonderHazard } from './wonder-foe-art.mjs?v=1';
 import { drawWonderMagic, drawWonderBackdrop } from './wonder-magic.mjs?v=14';
@@ -16,8 +24,8 @@ import { drawSeaCreature, drawSeaIcon, drawSeaEffects, drawWhaleFish } from './s
 import { drawEnemyWings, drawEnemyFront } from './enemy-design-art.mjs?v=36';
 import { characterSurface } from './character-maker.mjs?v=3';
 import { createMechanisms } from './mechanisms.mjs?v=2';
-import { TILE, THEMES, chainBall, PIPE_TYPES, frogTongue, worldTheme, caveLinks, pipeConnections, QUESTION_REWARDS, terrainAppearance, visualFacing, rocketCountdown } from './engine.mjs?v=44';
-import { hasLook, lookSprite, drawLook } from './look.mjs?v=8';
+import { TILE, THEMES, chainBall, PIPE_TYPES, frogTongue, worldTheme, caveLinks, pipeConnections, QUESTION_REWARDS, terrainAppearance, visualFacing, rocketCountdown } from './engine.mjs?v=47';
+import { hasLook, lookSprite, drawLook } from './look.mjs?v=9';
 import { hasTerrain, drawTerrain, terrainVariant, JOIN } from './terrain.mjs?v=3';
 
 const spriteCache = new Map();
@@ -38,12 +46,7 @@ export { assetURL } from './paths.mjs';
 export const CRAZY_BACKGROUND_ASSET = 'assets/backgrounds/crazy-backgrounds.png';
 let crazyBackgroundImage = null;
 export async function loadCrazyBackgrounds() {
-  const image = new Image();
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = () => reject(new Error('De gekke achtergronden konden niet worden geladen.'));
-    image.src = assetURL(CRAZY_BACKGROUND_ASSET);
-  });
+  const image = await loadImageAsset(CRAZY_BACKGROUND_ASSET, 'Gekke achtergronden');
   crazyBackgroundImage = image;
 }
 function drawCrazyBackground(ctx, scene, viewport, width, height) {
@@ -281,7 +284,7 @@ export function drawRider(ctx, dino, character, cat = false, pose = {}) {
   const state = creatureFrame('dino', pose), seat = dinoPlacement(dino, state);
   const name = cat ? 'cat:idle' : `${character}:ride`, sprite = lookSprite(name);
   if (!sprite) { hero(ctx, dino.x - 2, seat.seatY - 32, 32, dino.facing, false, 0, character); return; }
-  const height = cat ? 24 : 31, width = height * sprite.bounds.width / sprite.bounds.height;
+  const height = cat ? 24 : 31 * (characterSettings2D(character).renderScale ?? 1), width = height * sprite.bounds.width / sprite.bounds.height;
   ctx.save(); ctx.translate(seat.seatX, seat.seatY); ctx.scale(dino.facing, 1);
   // Seated hips touch the saddle; bent knees and boots hang down its sides.
   drawLook(ctx, name, -width * (cat ? .52 : .43), -height * (cat ? 1 : .70), width, height);
@@ -501,6 +504,9 @@ function drawSwingPlatforms(ctx, state, left, right, time, reducedMotion) {
 }
 
 export function drawTile(ctx, id, x, y, size = TILE, theme = 'grass', { top = true, icon = false, time = 0, character = 'boaz', mask = null, variant = null, revealContents = icon, doorOpen = 0, enemyDesign = null } = {}) {
+  if (theme === 'haunted' && [1, 2, 12].includes(id)) {
+    drawHauntedTile(ctx, id, x, y, size, top, variant); return;
+  }
   const structure=structureProfile(id);
   if(structure?.terrain&&![1,2].includes(id)&&hasTerrain()){
     drawTerrain(ctx,structure.key,x,y,size,{mask:mask??(top?0:JOIN.up),variant:variant??terrainVariant(Math.floor(x/TILE),Math.floor(y/TILE),id)});return;
@@ -529,7 +535,10 @@ export function drawTile(ctx, id, x, y, size = TILE, theme = 'grass', { top = tr
     const [w,h]=profile.size,scale=icon?size/Math.max(w,h):size/32;
     const preview={catalogId:profile.key,kind:profile.kind,x:0,y:0,w,h,phase:'idle',phaseTime:0,variant:profile.variant,facing:1,extension:.8};
     ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-    const painted=drawEnemySprite(ctx,preview,time,{night:theme==='underwater-night'});ctx.restore();if(painted)return;
+    const painted=drawEnemySprite(ctx,preview,time,{night:theme==='underwater-night'});
+    const haunted = ['ghost', 'haunted-skeleton'].includes(profile.kind);
+    if (!painted && haunted) drawHauntedEnemy(ctx, preview, time, preview.facing);
+    ctx.restore(); if (painted || haunted) return;
   }
   if (SEA_KINDS[id] || SEA_MOUNTS[id]) { drawSeaIcon(ctx,id,x,y,size,time,theme==='underwater-night',icon); return; }
   if (id === 82 || id === 84) {
@@ -817,9 +826,7 @@ function paintTile(ctx, id, x, y, size = TILE, theme = 'grass', { top = true, ic
       r('#c2a5a3', 9, 12, 14, 3); r('#7d7183', 10, 15, 11, 3); r('#c2a5a3', 9, 19, 14, 3); r('#7d7183', 10, 23, 11, 3); break;
     case 9:
       r('#eedcc0', 10, 17, 12, 13); r('#e19d91', 9, 4, 14, 4); r('#da8379', 4, 8, 24, 14); r('#d2776f', 2, 13, 28, 10); r('#f9ead1', 7, 10, 6, 6); r('#f9ead1', 21, 13, 5, 6); r('#f9ead1', 16, 5, 5, 5); r('#645449', 13, 24, 2, 4); r('#645449', 19, 24, 2, 4); break;
-    case 10:
-      if (!icon) { ctx.fillStyle = '#fff5d272'; ctx.beginPath(); ctx.arc(16, 17, 20, 0, 7); ctx.fill(); }
-      hero(ctx, 1, 0, 32, 1, false, 0, character); break;
+    case 10: drawStartMarker(ctx,0,0,32,{icon}); break;
     case 11: {
       const offset = icon ? 0 : -64, poleH = icon ? 32 : 96;
       r('#e8dfb8', 7, offset + 3, 3, poleH - 3); r('#b5a783', 9, offset + 3, 1, poleH - 3); r('#f5d685', 6, offset, 5, 5);
@@ -908,7 +915,15 @@ function drawMachinery(ctx, state, guides = false) {
   }
   ctx.restore();
 }
-export function drawWorld(ctx, level, { grid = true, game = null, time = 0, hover = null, beltStart = null, character = 'boaz', viewport = null, effects = null, reducedMotion = false, depthLayers = true, depthPanelCache = null, backgroundRaster = null } = {}) {
+export function drawWorld(ctx, level, options = {}) {
+  const viewport = options.viewport || { left: 0, right: level.width * TILE, top: 0, bottom: level.tiles.length * TILE };
+  const camera = pinballCamera(options.game, viewport, options.reducedMotion);
+  if (!camera.angle) return drawWorldFlat(ctx, level, options);
+  ctx.save();
+  ctx.translate(camera.x, camera.y); ctx.rotate(camera.angle); ctx.scale(camera.scale, camera.scale); ctx.translate(-camera.x, -camera.y);
+  try { drawWorldFlat(ctx, level, options); } finally { ctx.restore(); }
+}
+function drawWorldFlat(ctx, level, { grid = true, game = null, time = 0, hover = null, beltStart = null, character = 'boaz', viewport = null, effects = null, reducedMotion = false, depthLayers = true, depthPanelCache = null, backgroundRaster = null } = {}) {
   const width = level.width * TILE, height = level.tiles.length * TILE;
   const left = Math.max(0, (viewport?.left || 0) - 96), right = Math.min(width, (viewport?.right ?? width) + 96);
   const firstColumn = Math.max(0, Math.floor(left / TILE)), lastColumn = Math.min(level.width - 1, Math.floor(right / TILE));
@@ -994,6 +1009,7 @@ export function drawWorld(ctx, level, { grid = true, game = null, time = 0, hove
   drawMachinery(ctx, game || createMechanisms(level), !game);
   drawSwingPlatforms(ctx, game || createSwingPlatforms(level), left, right, time, reducedMotion);
   if (game) {
+    drawSuperpowers(ctx, game);
     for (const p of game.players || [game.player]) drawFartTrail(ctx, p);
     for (const helper of game.helpers || []) if (helper.alive && visible(helper)) {
       const claimed = helper.givenTo.includes(game.players ? game.players.indexOf(game.player) : 0);
@@ -1065,11 +1081,23 @@ export function drawWorld(ctx, level, { grid = true, game = null, time = 0, hove
       else if (hazard.kind === 'hammer') { ctx.save(); ctx.translate(hazard.x + 5, hazard.y + 5); ctx.rotate(time * 9); rect(ctx, '#9e7e5d', -1, -2, 3, 11); rect(ctx, '#566175', -6, -5, 13, 6); rect(ctx, '#bac7c7', -6, -5, 13, 2); ctx.restore(); }
       else { ctx.save(); ctx.globalAlpha = Math.min(1, hazard.life * 4); ctx.fillStyle = '#f5ae55'; ctx.beginPath(); ctx.arc(hazard.x + 48, hazard.y + 48, 46, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff0aa'; ctx.beginPath(); ctx.arc(hazard.x + 48, hazard.y + 48, 28, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     }
+    if (game.ravi) drawRaviField(ctx, game, visible, reducedMotion);
     for (const p of game.players || [game.player]) {
-    if (p.respawn > 0 || !visible(p)) continue;
+    if (p.respawn > 0 || p.raviStatus === 'out' || !visible(p)) continue;
     const playerIndex = game.players ? game.players.indexOf(p) : 0;
+    const won = game.state === 'won' && (!game.getHim || game.getHim.winner === playerIndex);
     const facing = visualFacing(game, p);
     const visualMount = p.mounted && game.reversed ? { ...p.mounted, facing: visualFacing(game, p.mounted) } : p.mounted;
+    if (p.riftTime > 0) {
+      ctx.save();
+      const trailX = p.x + (facing > 0 ? -8 : p.w + 8), trailY = p.y + p.h / 2;
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = (1 - i * .2) * Math.min(1, p.riftTime * 8);
+        ctx.strokeStyle = i % 2 ? '#a58bff' : '#67fff0'; ctx.lineWidth = 5 - i;
+        ctx.beginPath(); ctx.moveTo(trailX - facing * i * 6, trailY - 13 + i * 2); ctx.lineTo(trailX - facing * (24 + i * 9), trailY - 9 + i * 3); ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (p.rocketStage) drawPlayerRocket(ctx, p, facing, time, reducedMotion);
     if (p.parachute) drawParachute(ctx, p, p.character || character, time, reducedMotion);
     const column = Math.floor((p.x + p.w / 2) / TILE);
@@ -1098,11 +1126,17 @@ export function drawWorld(ctx, level, { grid = true, game = null, time = 0, hove
         const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
         ctx.translate(cx, cy); ctx.rotate(magicGravity === 'up' ? Math.PI : -Math.PI / 2); ctx.translate(-cx, -cy);
       }
+      const healthScale = playerHealthScale(p), feetX = p.x + p.w / 2, feetY = p.y + p.h;
+      ctx.translate(feetX, feetY);
+      ctx.scale(healthScale, healthScale * (p.ducking ? p.h / p.standingHeight : 1));
+      ctx.translate(-feetX, -feetY);
+      const heroY = p.ducking ? feetY - p.standingHeight : p.y;
       const frame = p.grounded && Math.abs(p.vx) > 10 ? Math.floor(time * 9) : 0;
       if (isSeaMount(p.mounted)) hero(ctx,p.x-2,p.y-2,32,facing,p.shield,0,p.character||character,{appearance:p.appearance});
       else if (p.mounted) drawRider(ctx, visualMount, p.character || character, p.cat, { appearance: p.appearance, airborne: !p.grounded, moving: Math.abs(p.vx) > 10, time, reducedMotion });
       else if (p.cat) drawCat(ctx, p.x - 3, p.y - 4, facing, frame, p.instinct > 0, { airborne: !p.grounded, moving: Math.abs(p.vx) > 10, vy: p.vy, time, reducedMotion, landing: reducedMotion ? 0 : effects?.landings[playerIndex] || 0 });
-      else hero(ctx, p.x - 3 * (game.wonderland?.scale || 1), p.y - 4 * (game.wonderland?.scale || 1), 32 * (game.wonderland?.scale || 1), facing, p.shield, frame, p.character || character, { appearance: p.appearance, won: game.state === 'won', reducedMotion, speed: Math.abs(p.vx), running: p.grounded && Math.abs(p.vx) > 10 && !p.mounted, airborne: !p.grounded, time: reducedMotion ? 0 : time, landing: reducedMotion ? 0 : effects?.landings[playerIndex] || 0 });
+      else if (isPinball(p)) drawPinball(ctx, p.x + p.w / 2, p.y + p.h / 2, p.w / 2, reducedMotion ? 0 : p.pinballAngle || 0);
+      else hero(ctx, p.x - 3 * (game.wonderland?.scale || 1), heroY - 4 * (game.wonderland?.scale || 1), 32 * (game.wonderland?.scale || 1), facing, p.shield, frame, p.character || character, { appearance: p.appearance, dashing: p.riftTime > 0, won, reducedMotion, speed: Math.abs(p.vx), walking: p.grounded && Math.abs(p.vx) > 10 && !p.mounted && !p.sprinting, running: p.grounded && Math.abs(p.vx) > 10 && !p.mounted && p.sprinting, moveDistance: p.moveDistance, airborne: !p.grounded, time: reducedMotion ? 0 : time, landing: reducedMotion ? 0 : effects?.landings[playerIndex] || 0 });
       if (p.shellHelmet) drawShellHelmet(ctx, { ...p, facing, mounted: visualMount }, { airborne: !p.grounded, moving: Math.abs(p.vx) > 10, time, reducedMotion });
       if (p.rainbowShoes) RAINBOW_COLORS.forEach((color, i) => {
         rect(ctx, color, p.x + 1, p.y + p.h - 6 + i, 8, 1); rect(ctx, color, p.x + p.w - 9, p.y + p.h - 6 + i, 8, 1);
@@ -1117,8 +1151,26 @@ export function drawWorld(ctx, level, { grid = true, game = null, time = 0, hove
       const facing = p.mounted?.facing || p.facing;
       drawBubbleGun(ctx, (seat?.seatX ?? p.x + p.w / 2) + facing * 10, seat ? seat.seatY - 6 : p.y + p.h * .50, facing, 20);
     }
-    if (p.shield) { ctx.strokeStyle = '#d8fad2a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x + 11, p.y + 14, 24, 0, Math.PI * 2); ctx.stroke(); }
-    if (game.players) { ctx.save(); ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#463e65'; ctx.fillText(p.appearance?.name || CHARACTER_NAMES[p.character], p.x + p.w / 2, p.y - (p.shellHelmet ? 29 : 14)); ctx.restore(); }
+    if (p.shield || p.callbackState?.shieldTime > 0) { ctx.strokeStyle = '#d8fad2a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x + 11, p.y + 14, 24, 0, Math.PI * 2); ctx.stroke(); }
+    if (game.players) {
+      const name = p.appearance?.name || CHARACTER_NAMES[p.character];
+      const label = game.getHim ? `${name} (${playerIndex + 1})` : name;
+      const x = p.x + p.w / 2, y = p.y - (p.shellHelmet ? 29 : 14);
+      ctx.save(); ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#463e65';
+      if (game.getHim) {
+        ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff9e8';
+        ctx.strokeText(label, x, y);
+      }
+      ctx.fillText(label, x, y);
+      ctx.restore();
+    }
+    if (p.callbackState?.messageTime > 0) {
+      ctx.save(); ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      const message = p.callbackState.message, textWidth = Math.min(300, ctx.measureText(message).width);
+      const messageX = Math.max(textWidth / 2 + 8, Math.min(game.width * TILE - textWidth / 2 - 8, p.x + p.w / 2));
+      ctx.fillStyle = '#fff9e8'; ctx.fillRect(messageX - textWidth / 2 - 5, p.y - 53, textWidth + 10, 18);
+      ctx.fillStyle = '#332449'; ctx.fillText(message, messageX, p.y - 40, 300); ctx.restore();
+    }
     }
     for (const rocket of game.departingRockets || []) if (visible(rocket)) drawRocket(ctx, rocket.x, rocket.y, { firing: true, direction: Math.sign(rocket.vx), time, reducedMotion });
     effects?.draw(ctx, left, right);
@@ -1191,7 +1243,8 @@ export function drawChainBall(ctx, ball) {
 export function releasePlatformSprites(){for(const sprite of spriteCache.values()){sprite.width=1;sprite.height=1;}spriteCache.clear();}
 
 export function drawEnemyBody(ctx, enemy, designTime=0, facing=enemy.facing||1, reducedMotion=false, theme='grass') {
-      if(enemy.kind==='chainhead')drawDesignedChainHead(ctx,enemy.x,enemy.y,28,null,designTime);
+      if (enemy.kind === 'ghost' || enemy.kind === 'haunted-skeleton') drawHauntedEnemy(ctx, enemy, designTime, facing);
+      else if(enemy.kind==='chainhead')drawDesignedChainHead(ctx,enemy.x,enemy.y,28,null,designTime);
       else if(enemy.kind==='ant'){
         for(let i=0;i<3;i++){const cx=enemy.x+3+i*4;ctx.strokeStyle='#a12430';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-2,enemy.y+8);ctx.lineTo(cx,enemy.y+4);ctx.lineTo(cx+2,enemy.y+8);ctx.stroke();oval(ctx,'#e93435',cx,enemy.y+3,3,3);}
       }
