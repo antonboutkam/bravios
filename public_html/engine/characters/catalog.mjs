@@ -116,5 +116,44 @@ export const CHARACTER_CATALOG = [
         "frame": "idle"
       }
     }
+  },
+  {
+    "id": "rana",
+    "name": "RANA",
+    "portrait": "gameplay/characters/rana/images/portrait.png",
+    "views": {
+      "side": {
+        "poses": {
+          "idle": "gameplay/characters/rana/images/platform/idle.png",
+          "side": "gameplay/characters/rana/images/platform/side.png",
+          "run": "gameplay/characters/rana/images/platform/run.png",
+          "jump": "gameplay/characters/rana/images/platform/jump.png",
+          "victory": "gameplay/characters/rana/images/platform/victory.png",
+          "land": "gameplay/characters/rana/images/platform/land.png",
+          "ride": "gameplay/characters/rana/images/platform/ride.png",
+          "run-1": "gameplay/characters/rana/images/platform/run-1.png",
+          "run-2": "gameplay/characters/rana/images/platform/run-2.png",
+          "run-3": "gameplay/characters/rana/images/platform/run-3.png",
+          "run-4": "gameplay/characters/rana/images/platform/run-4.png"
+        },
+        "frame": "side"
+      },
+      "front": {
+        "poses": {
+          "idle": "gameplay/characters/rana/images/platform/idle.png",
+          "side": "gameplay/characters/rana/images/platform/side.png",
+          "run": "gameplay/characters/rana/images/platform/run.png",
+          "jump": "gameplay/characters/rana/images/platform/jump.png",
+          "victory": "gameplay/characters/rana/images/platform/victory.png",
+          "land": "gameplay/characters/rana/images/platform/land.png",
+          "ride": "gameplay/characters/rana/images/platform/ride.png",
+          "run-1": "gameplay/characters/rana/images/platform/run-1.png",
+          "run-2": "gameplay/characters/rana/images/platform/run-2.png",
+          "run-3": "gameplay/characters/rana/images/platform/run-3.png",
+          "run-4": "gameplay/characters/rana/images/platform/run-4.png"
+        },
+        "frame": "idle"
+      }
+    }
   }
 ];
